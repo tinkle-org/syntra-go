@@ -7,7 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       prepare:
-        description: Verify the build commit and upload inputs for manual release preparation
+        description: Upload a verified bundle without constructing a release commit
+        type: boolean
+        default: false
+      release_version:
+        description: Go prerelease (e.g. v1.0.0-rc.10); omit for ordinary CI
+        type: string
+      publish:
+        description: Publish the verified prerelease; leave off to rehearse
         type: boolean
         default: false
 
@@ -18,7 +25,7 @@ env:
   GOTOOLCHAIN: local
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.publish && 'publish' || 'verify' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -35,6 +42,20 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
+      - name: Validate release request
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          VERSION: ${{ inputs.release_version }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ -n "$VERSION" || "$PUBLISH" == true ]]; then
+            if [[ "$GITHUB_REPOSITORY" != tinkle-org/syntra-go || "$GITHUB_REF" != refs/heads/main ||
+                  ! "$VERSION" =~ ^v1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*$ ]]; then
+              echo 'Release requests require the upstream main branch and a version like v1.0.0-rc.10.' >&2
+              exit 1
+            fi
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -104,7 +125,7 @@ jobs:
         shell: bash
         env:
           ARCH: ${{ matrix.arch }}
-          PREPARE: ${{ github.event_name == 'workflow_dispatch' && inputs.prepare }}
+          PREPARE: ${{ github.event_name == 'workflow_dispatch' && (inputs.prepare || inputs.release_version != '') }}
         run: |
           test "$(go env GOHOSTOS)/$(go env GOHOSTARCH)" = "linux/$ARCH"
           files=(libsyntra_go_linux_{amd64,arm64}.{a,json})
@@ -116,7 +137,7 @@ jobs:
           python3 -B scripts/sdk-dist.py "$RUNNER_TEMP/sdk-input" --consumer-go "$SDK_MIN_GO_BIN" \
             --report "$RUNNER_TEMP/sdk-verify-$ARCH.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'workflow_dispatch' && inputs.prepare
+        if: github.event_name == 'workflow_dispatch' && (inputs.prepare || inputs.release_version != '')
         with:
           name: sdk-proof-${{ matrix.arch }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/sdk-verify-${{ matrix.arch }}.json
@@ -124,9 +145,8 @@ jobs:
           retention-days: 1
 
   prepare:
-    # Maintainers use this independent bundle to verify the release commit before tagging.
     name: Prepare verified archives (no publication)
-    if: github.event_name == 'workflow_dispatch' && inputs.prepare
+    if: github.event_name == 'workflow_dispatch' && (inputs.prepare || inputs.release_version != '')
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -186,3 +206,171 @@ jobs:
         run: |
           test '${{ needs.build.result }}' = success
           test '${{ needs.verify.result }}' = success
+
+  assemble:
+    name: Assemble an unpublished release commit
+    if: github.event_name == 'workflow_dispatch' && inputs.release_version != ''
+    needs: [prepare, ci-success]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.candidate.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-verified-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk-prepared
+      - name: Add only the verified archives and manifests
+        id: candidate
+        env:
+          VERSION: ${{ inputs.release_version }}
+        run: bash scripts/sdk-release.sh assemble "$RUNNER_TEMP/sdk-prepared" "$RUNNER_TEMP/sdk-release.bundle" "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-release-commit-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk-release.bundle
+          if-no-files-found: error
+          retention-days: 14
+
+  verify-release:
+    name: Verify release commit (linux/${{ matrix.arch }})
+    needs: assemble
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-release-commit-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk-release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-verified-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk-prepared
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Record the minimum Go toolchain path
+        run: printf 'SDK_MIN_GO_BIN=%s/bin\n' "$(go env GOROOT)" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Test the exact release tree and original bundle
+        env:
+          CANDIDATE: ${{ needs.assemble.outputs.commit }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          test "$(go env GOHOSTOS)/$(go env GOHOSTARCH)" = "linux/$ARCH"
+          bash scripts/sdk-release.sh import "$RUNNER_TEMP/sdk-release/sdk-release.bundle" "$CANDIDATE" "$GITHUB_SHA"
+          git checkout --detach "$CANDIDATE"
+          python3 -B scripts/sdk-dist.py --release "$RUNNER_TEMP/sdk-prepared" \
+            --consumer-go "$SDK_MIN_GO_BIN" --report "$RUNNER_TEMP/sdk-release-$ARCH.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-release-proof-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk-release-${{ matrix.arch }}.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish verified Go prerelease
+    needs: [assemble, verify-release]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'tinkle-org/syntra-go' && inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: go-sdk-publish
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Require a protected environment and recorded approval
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          if ! gh api "$repo/environments/go-sdk-publish" | jq -e '
+            .deployment_branch_policy.custom_branch_policies == true and
+            any(.protection_rules[]?; .type == "required_reviewers" and
+                .prevent_self_review == true and (.reviewers | length) > 0)' >/dev/null; then
+            echo 'Configure the go-sdk-publish environment before publishing; see RELEASING.md.' >&2
+            exit 1
+          fi
+          if ! gh api "$repo/actions/runs/$GITHUB_RUN_ID/approvals" |
+            jq -e --arg actor "$GITHUB_ACTOR" --arg triggering "$GITHUB_TRIGGERING_ACTOR" '
+              any(.[]; .state == "approved" and any(.environments[]?; .name == "go-sdk-publish") and
+                  (.user.login | type) == "string" and
+                  (.user.login | ascii_downcase) != ($actor | ascii_downcase) and
+                  (.user.login | ascii_downcase) != ($triggering | ascii_downcase))' >/dev/null; then
+            echo 'No independent approval was recorded for this release run.' >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-release-commit-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk-release
+      - name: Import without checking out the candidate
+        env:
+          CANDIDATE: ${{ needs.assemble.outputs.commit }}
+        run: bash scripts/sdk-release.sh import "$RUNNER_TEMP/sdk-release/sdk-release.bundle" "$CANDIDATE" "$GITHUB_SHA"
+      - name: Create the tag and prerelease without updating main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.release_version }}
+          CANDIDATE: ${{ needs.assemble.outputs.commit }}
+        shell: bash
+        run: |
+          ref="refs/tags/$VERSION"
+          main=$(git ls-remote origin refs/heads/main)
+          tag=$(git ls-remote origin "$ref")
+          test "$main" = "$GITHUB_SHA"$'\t'refs/heads/main || { echo 'main advanced; start a fresh run.' >&2; exit 1; }
+          test -z "$tag" || { echo 'Tag already exists; inspect the remote and do not recreate it.' >&2; exit 1; }
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "$CANDIDATE:$ref"
+          test "$(git ls-remote origin "$ref")" = "$CANDIDATE"$'\t'"$ref"
+          gh release create "$VERSION" --verify-tag --prerelease --latest=false --title "$VERSION" \
+            --notes "Go source: $GITHUB_SHA. Verified release commit: $CANDIDATE. See NOTICE.md in the module for license and source links."
+
+  verify-public:
+    name: Verify the public Go module
+    needs: [assemble, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Compare the public module with the verified Git tree
+        env:
+          VERSION: ${{ inputs.release_version }}
+          CANDIDATE: ${{ needs.assemble.outputs.commit }}
+        run: |
+          git fetch --no-tags --depth=1 origin "refs/tags/$VERSION"
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE"
+          git checkout --detach "$CANDIDATE"
+          python3 -B scripts/sdk-dist.py --public-version "$VERSION"

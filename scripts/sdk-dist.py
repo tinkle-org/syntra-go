@@ -13,7 +13,7 @@ import tempfile
 import unittest
 import zipfile
 
-from sdk_inputs import BINDINGS, LINKER, LINUX, PIN, REQUIRED_SOURCE, ROOT, digest, regular, rust_pin, source_hashes
+from sdk_inputs import BINDINGS, LICENSE_FILES, LINKER, LINUX, PIN, REQUIRED_SOURCE, ROOT, digest, regular, rust_pin, source_hashes
 
 VERSION = "v1.0.0-sdk-ci"
 MIN_GO = "go1.23.12"
@@ -148,6 +148,17 @@ def package(inputs, work, *, release=False, local=False):
     return source, proxy, module, archive_zip, archives, artifacts, build_commit, commit
 
 
+def check_zip_licenses(archive, prefix, source):
+    """Require the reviewed license and notice bytes in the consumer ZIP."""
+    for name in LICENSE_FILES:
+        try:
+            content = archive.read(f"{prefix}/{name}")
+        except KeyError:
+            raise SystemExit(f"Module ZIP is missing {name}") from None
+        if content != regular(source / name).read_bytes():
+            raise SystemExit(f"Module ZIP changed {name}")
+
+
 def make_proxy(source, work, artifacts, date):
     """Write the Go proxy files and assert the ZIP kept the native package files."""
     env = {**os.environ, "GOENV": "off", "GOFLAGS": "", "GOTOOLCHAIN": "local", "GOWORK": "off"}
@@ -167,6 +178,7 @@ def make_proxy(source, work, artifacts, date):
     with zipfile.ZipFile(archive_zip) as archive:
         for file in (*BINDINGS, LINKER, "syntra_sdk_guard.go", PIN, *artifacts):
             archive.getinfo(f"{module}@{VERSION}/{file}")
+        check_zip_licenses(archive, f"{module}@{VERSION}", source)
     return proxy, module, archive_zip
 
 
@@ -226,8 +238,12 @@ func TestNativeCancellation(t *testing.T) {{
         raise SystemExit("Consumer did not select the native binding")
     run("test", "-v", "-mod=readonly", "-count=1", ".")
     run("mod", "vendor")
-    if digest(cwd / "vendor" / module / archive.name) != digest(archive):
+    vendor = cwd / "vendor" / module
+    if digest(vendor / archive.name) != digest(archive):
         raise SystemExit("Go vendoring did not copy the tested archive")
+    for name in LICENSE_FILES:
+        if digest(regular(vendor / name)) != digest(regular(Path(info["Dir"]) / name)):
+            raise SystemExit(f"Go vendoring changed {name}")
     env.update(GOMODCACHE=str(work / "empty-mod-cache"), GOCACHE=str(work / "vendor-build"))
     run("test", "-v", "-mod=vendor", "-count=1", ".")
     return version
@@ -235,6 +251,26 @@ func TestNativeCancellation(t *testing.T) {{
 
 class ArtifactTests(unittest.TestCase):
     """Exercise prep and release checks without a compiler or real archives."""
+
+    def test_zip_requires_exact_license_materials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            prefix = f"example.test/sdk@{VERSION}"
+            archive = source / "module.zip"
+            for name in LICENSE_FILES:
+                (source / name).write_text(name)
+            for omit, change in ((None, None), ("NOTICE.md", None), (None, "LICENSE-MPL-2.0")):
+                with self.subTest(omit=omit, change=change):
+                    with zipfile.ZipFile(archive, "w") as out:
+                        for name in LICENSE_FILES:
+                            if name != omit:
+                                out.writestr(f"{prefix}/{name}", "changed" if name == change else name)
+                    with zipfile.ZipFile(archive) as candidate:
+                        if omit or change:
+                            with self.assertRaisesRegex(SystemExit, re.escape(omit or change)):
+                                check_zip_licenses(candidate, prefix, source)
+                        else:
+                            check_zip_licenses(candidate, prefix, source)
 
     def test_existing_release_files_must_match(self):
         """Accept exact inputs; reject stale, missing, or substituted release files."""

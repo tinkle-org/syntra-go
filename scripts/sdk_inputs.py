@@ -11,8 +11,9 @@ PIN = "syntra-rust.json"
 LINUX = {"amd64": "x86_64-unknown-linux-gnu", "arm64": "aarch64-unknown-linux-gnu"}
 BINDINGS = ("syntra_uniffi.go", "syntra_uniffi.h")
 LINKER = "syntra_sdk_link.go"
+LICENSE_FILES = ("LICENSE", "LICENSE-MPL-2.0", "NOTICE.md")
 REQUIRED_SOURCE = (*BINDINGS, LINKER, "syntra_sdk_guard.go", PIN,
-                   "go.mod", "scripts/sdk-native.py", "scripts/sdk_inputs.py")
+                   *LICENSE_FILES, "go.mod", "scripts/sdk-native.py", "scripts/sdk_inputs.py")
 
 
 def digest(path):

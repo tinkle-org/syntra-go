@@ -6,6 +6,12 @@ The covered portions are subject to the [Mozilla Public License, version 2.0](ht
 The generated source is included in this module; the pinned templates and their
 license are available from the linked revision.
 
+The `FfiObject` synchronization code in `syntra_uniffi.go` comes from
+NordSecurity's Go template, which credits the synchronization design in
+[Mozilla UniFFI's Kotlin `ObjectRuntime.kt`](https://github.com/mozilla/uniffi-rs/blob/0dc031132d9493ca812c3af6e7dd60ad2ea95bf0/uniffi_bindgen/src/bindings/kotlin/templates/ObjectRuntime.kt#L31).
+That upstream template is also covered by the
+[Mozilla Public License, version 2.0](https://github.com/mozilla/uniffi-rs/blob/0dc031132d9493ca812c3af6e7dd60ad2ea95bf0/LICENSE).
+
 The native archives build `syntra-ffi` with `--no-default-features --features
 uniffi` using the toolchain and `Cargo.lock` from [`syntra-rust.json`](syntra-rust.json)'s
 pinned Rust revision. Include the applicable license, attribution, and source

@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 import zipfile
 
@@ -159,27 +160,77 @@ def check_zip_licenses(archive, prefix, source):
             raise SystemExit(f"Module ZIP changed {name}")
 
 
-def make_proxy(source, work, artifacts, date):
+def make_proxy(source, work, artifacts, date, version=VERSION):
     """Write the Go proxy files and assert the ZIP kept the native package files."""
     env = {**os.environ, "GOENV": "off", "GOFLAGS": "", "GOTOOLCHAIN": "local", "GOWORK": "off"}
     module = json.loads(subprocess.check_output(["go", "mod", "edit", "-json"], cwd=source, env=env))["Module"]["Path"]
     proxy = work / "proxy"
     entry = proxy / module / "@v"
     entry.mkdir(parents=True)
-    shutil.copyfile(source / "go.mod", entry / f"{VERSION}.mod")
-    (entry / f"{VERSION}.info").write_text(json.dumps({"Version": VERSION, "Time": date}) + "\n")
-    archive_zip = entry / f"{VERSION}.zip"
+    shutil.copyfile(source / "go.mod", entry / f"{version}.mod")
+    (entry / f"{version}.info").write_text(json.dumps({"Version": version, "Time": date}) + "\n")
+    archive_zip = entry / f"{version}.zip"
 
     tool = work / "ziptool"
     tool.mkdir()
     (tool / "go.mod").write_text("module example.test/sdk-zip\n\ngo 1.25.0\n\nrequire golang.org/x/mod v0.37.0\n")
-    subprocess.run(["go", "run", "-mod=mod", source / "scripts/sdk-module-zip.go", module, VERSION,
+    subprocess.run(["go", "run", "-mod=mod", source / "scripts/sdk-module-zip.go", module, version,
                     source, archive_zip], cwd=tool, env=env, check=True)
     with zipfile.ZipFile(archive_zip) as archive:
         for file in (*BINDINGS, LINKER, "syntra_sdk_guard.go", PIN, *artifacts):
-            archive.getinfo(f"{module}@{VERSION}/{file}")
-        check_zip_licenses(archive, f"{module}@{VERSION}", source)
+            archive.getinfo(f"{module}@{version}/{file}")
+        check_zip_licenses(archive, f"{module}@{version}", source)
     return proxy, module, archive_zip
+
+
+def zip_hashes(path):
+    """Compare file contents without relying on the proxy's ZIP compression or order."""
+    hashes = {}
+    with zipfile.ZipFile(path) as archive:
+        for member in archive.infolist():
+            if member.is_dir():
+                continue
+            if member.filename in hashes:
+                raise SystemExit(f"Duplicate module ZIP entry: {member.filename}")
+            with archive.open(member) as stream:
+                hashes[member.filename] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return hashes
+
+
+def verify_public(version):
+    """Check what the public proxy serves against the already verified release tree."""
+    if not re.fullmatch(r"v1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*", version):
+        raise SystemExit("Expected a version like v1.0.0-rc.10")
+    with tempfile.TemporaryDirectory(prefix="syntra-sdk-public-") as tmp:
+        work = Path(tmp)
+        source = work / "source"
+        source.mkdir()
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        git_snapshot(source, work, commit)
+        _, artifacts, _ = check_archives(source, source, commit, release=True)
+        date = subprocess.check_output(["git", "show", "-s", "--format=%cI", commit], cwd=ROOT, text=True).strip()
+        _, module, expected_zip = make_proxy(source, work, artifacts, date, version)
+        env = {**os.environ, "GOENV": "off", "GOFLAGS": "", "GOWORK": "off", "GOTOOLCHAIN": "local",
+               "GOPATH": str(work / "gopath"), "GOMODCACHE": str(work / "cache"), "GOVCS": "*:off",
+               "GOPROXY": "https://proxy.golang.org", "GOSUMDB": "sum.golang.org",
+               "GOPRIVATE": "", "GONOSUMDB": "", "GONOPROXY": "", "GOINSECURE": ""}
+        for attempt in range(6):
+            result = subprocess.run(["go", "mod", "download", "-json", f"{module}@{version}"],
+                                    cwd=work, env=env, text=True, capture_output=True, timeout=60)
+            if not result.returncode:
+                break
+            if attempt == 5 or not any(code in result.stdout for code in ("404 Not Found", "410 Gone")):
+                raise SystemExit(result.stdout + result.stderr)
+            time.sleep(15)
+        info = json.loads(result.stdout)
+        if (info.get("Path") != module or info.get("Version") != version
+                or not all(info.get(key, "").startswith("h1:") for key in ("Sum", "GoModSum"))
+                or info.get("Origin", {}).get("Hash", commit) != commit):
+            raise SystemExit("Unexpected public module identity or missing checksums")
+        if (digest(Path(info["GoMod"])) != digest(source / "go.mod")
+                or zip_hashes(Path(info["Zip"])) != zip_hashes(expected_zip)):
+            raise SystemExit("Public module files do not match the verified Git tree; do not move the tag")
+        print(f"Verified {module}@{version} at {commit}: {info['Sum']} {info['GoModSum']}")
 
 
 def consumer(work, proxy, module, archive_zip, archive, go):
@@ -251,6 +302,54 @@ func TestNativeCancellation(t *testing.T) {{
 
 class ArtifactTests(unittest.TestCase):
     """Exercise prep and release checks without a compiler or real archives."""
+
+    def test_public_zip_comparison_uses_file_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            one, two = (Path(tmp) / name for name in ("one.zip", "two.zip"))
+            prefix = "example.test/sdk@v1.0.0-rc.10/"
+            for path, compression in ((one, zipfile.ZIP_STORED), (two, zipfile.ZIP_DEFLATED)):
+                with zipfile.ZipFile(path, "w", compression) as archive:
+                    archive.writestr(prefix + "LICENSE", "license text")
+            self.assertEqual(zip_hashes(one), zip_hashes(two))
+            with zipfile.ZipFile(two, "w") as archive:
+                archive.writestr(prefix + "LICENSE", "changed license text")
+            self.assertNotEqual(zip_hashes(one), zip_hashes(two))
+
+    def test_release_commit_bundle_from_shallow_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            remote = work / "source"
+            subprocess.run(["git", "init", "-q", remote], check=True)
+            for _ in range(2):
+                subprocess.run(["git", "-c", "user.name=CI", "-c", "user.email=ci@example.test", "commit",
+                                "-qm", "test source", "--allow-empty"], cwd=remote, check=True)
+            base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=remote, text=True).strip()
+            assemble, restore = work / "assemble", work / "restore"
+            for checkout in (assemble, restore):
+                subprocess.run(["git", "clone", "-q", "--depth=1", remote.as_uri(), checkout], check=True)
+            inputs = work / "bundle-inputs"
+            inputs.mkdir()
+            for arch in LINUX:
+                for suffix in ("a", "json"):
+                    (inputs / f"libsyntra_go_linux_{arch}.{suffix}").write_text(arch)
+            script = ["bash", ROOT / "scripts/sdk-release.sh"]
+            bundle, output = work / "sdk.bundle", work / "outputs"
+            quiet = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+            subprocess.run([*script, "assemble", inputs, bundle, "v1.0.0-rc.10"], cwd=assemble, check=True,
+                           env={**os.environ, "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(work / "summary")},
+                           **quiet)
+            candidate = output.read_text().strip().removeprefix("commit=")
+            subprocess.run([*script, "import", bundle, candidate, base], cwd=restore, check=True, **quiet)
+            wrong = subprocess.run([*script, "import", bundle, "a" * 40, base], cwd=restore, **quiet)
+            self.assertNotEqual(wrong.returncode, 0)
+            self.assertEqual(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=restore,
+                                                     text=True).strip(), base)
+            tag = "refs/tags/v1.0.0-rc.10"
+            subprocess.run(["git", "push", "origin", f"{candidate}:{tag}"], cwd=restore, check=True, **quiet)
+            self.assertEqual(subprocess.check_output(["git", "rev-parse", "HEAD", tag], cwd=remote,
+                                                     text=True).splitlines(), [base, candidate])
+            duplicate = subprocess.run(["git", "push", "origin", f"{base}:{tag}"], cwd=restore, **quiet)
+            self.assertNotEqual(duplicate.returncode, 0)
 
     def test_zip_requires_exact_license_materials(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -352,9 +451,13 @@ def main():
     mode.add_argument("--working-tree", action="store_true",
                       help="local only: verify current files with two raw Linux archives, without provenance")
     mode.add_argument("--self-test", action="store_true", help="run artifact validation regression tests")
+    mode.add_argument("--public-version", help="check the version served by the public proxy against HEAD")
     args = parser.parse_args()
     if args.self_test:
         unittest.main(argv=[__file__])
+        return
+    if args.public_version:
+        verify_public(args.public_version)
         return
     if not (args.inputs and args.consumer_go and args.report):
         parser.error("inputs, --consumer-go and --report are required for distribution verification")

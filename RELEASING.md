@@ -65,13 +65,22 @@ and archives come from one run attempt. Keep any release evidence you need
 beyond the 14-day artifact retention window.
 
 If publication fails, check whether the tag already exists before retrying.
-If it points to the verified candidate and only the GitHub Release is missing,
-create the prerelease against that existing tag using `gh release create
-<version> --verify-tag --prerelease --latest=false`. Do not rerun publication.
-To recheck the public module, check out the verified tag locally and run:
+If only the GitHub Release is missing, set `VERSION`, `SOURCE_SHA`, and
+`CANDIDATE_SHA` from the original run summary. Verify that the remote tag
+points to that candidate before recreating the release record. Do not rerun
+publication.
 
 ```sh
-python3 scripts/sdk-dist.py --public-version v1.0.0-rc.10
+ref="refs/tags/$VERSION"
+test "$(git ls-remote origin "$ref")" = "$(printf '%s\t%s' "$CANDIDATE_SHA" "$ref")" &&
+  gh release create "$VERSION" --verify-tag --prerelease --latest=false --title "$VERSION" \
+    --notes "Go source: $SOURCE_SHA. Verified release commit: $CANDIDATE_SHA. See NOTICE.md in the module for license and source links."
+```
+
+To recheck the public module, check out that verified tag locally and run:
+
+```sh
+python3 scripts/sdk-dist.py --public-version "$VERSION"
 ```
 
 If the published contents are wrong, release a new version. Never move or reuse

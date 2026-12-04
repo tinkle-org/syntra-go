@@ -9,12 +9,15 @@ tags or publish releases. If approved, publish the Go rc.10 candidate as
 Protect existing `v*` tags against moves, deletion, and reuse, and restrict who
 can create new tags. Do not run Release Please for this handoff.
 
-Before publication, resolve the MPL-2.0 policy finding from
-[syntra-rs #76](https://github.com/tinkle-org/syntra-rs/pull/76) for the actual
-UniFFI-enabled dependency graph and generated templates. A default-feature Rust
-license check does not clear the Go SDK. Include required license, attribution,
-and source availability materials in the reviewed source before preparing it.
-See [NOTICE.md](NOTICE.md).
+Before preparation, confirm the version-specific UniFFI license exceptions have
+been approved in [`syntra-rs/deny.toml`](https://github.com/tinkle-org/syntra-rs/blob/main/deny.toml)
+and that the UniFFI-enabled license check passes against the pinned Rust graph
+on both Linux targets. A default-feature Rust check does not cover this graph.
+Reconcile [NOTICE.md](NOTICE.md) and the distributed license texts with the
+actual archives and generated bindings, including any other third-party terms.
+Confirm recipients can obtain the exact corresponding source from the links
+without signing in. Review the exceptions and source links again when the Rust
+or generator pin changes.
 
 Keep `main` source-only. Put the release binaries and manifests on a dedicated
 release branch starting at the reviewed source commit; do not merge or cherry-pick
@@ -104,7 +107,8 @@ From a fresh consumer module and caches, run `go mod download -json` for
 `GOPROXY=https://proxy.golang.org`, normal checksum database verification,
 and no direct fallback or workspace overrides. Check the returned module path,
 version, `Sum`, `GoModSum`, and origin commit if reported. Inspect the ZIP for the
-generated files and both archive/manifest pairs, compare their SHA-256 hashes
+generated files, `NOTICE.md`, both license texts, and both archive/manifest pairs.
+Compare their SHA-256 hashes
 against the reviewed release inputs, and repeat native module-cache and vendor
 smoke tests. The prep ZIP is a synthetic version and its whole-ZIP digest is
 not the public module checksum. Allow bounded retries for proxy propagation;

@@ -67,8 +67,10 @@ beyond the 14-day artifact retention window.
 If publication fails, check whether the tag already exists before retrying.
 If only the GitHub Release is missing, set `VERSION`, `SOURCE_SHA`, and
 `CANDIDATE_SHA` from the original run summary. Verify that the remote tag
-points to that candidate before recreating the release record. Do not rerun
-publication.
+points to that candidate and have an independent `go-sdk-publish` reviewer
+approve the manual recovery for that version and SHA before recreating the
+release record. Record that approval in the release handoff. Do not rerun
+publication or create a tag during recovery.
 
 ```sh
 ref="refs/tags/$VERSION"

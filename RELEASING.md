@@ -1,152 +1,111 @@
 # Releasing Syntra Go
 
-Syntra Go is distributed as source through the root Go module
-`github.com/tinkle-org/syntra-go`. Release Please owns version changes,
-`CHANGELOG.md`, immutable `vX.Y.Z` tags, and GitHub Releases. There is no binary
-upload or separate package-registry publish step. The current module path
-supports major versions zero and one; a future v2 needs a module-path migration.
+The first Rust-backed Go candidate is an independent TCP SDK. It does not
+qualify the SDK for `client-api`; see the [scope and limits](README.md#scope-and-limits).
 
-## CI and publication
+Publication is a manual maintainer decision. The SDK workflow must never create
+tags or publish releases. If approved, publish the Go rc.10 candidate as
+`v1.0.0-rc.10`. The upstream `syntra-ffi` tag is a source pin, not a Go release.
+Protect existing `v*` tags against moves, deletion, and reuse, and restrict who
+can create new tags. Do not run Release Please for this handoff.
 
-The `Go` workflow runs on pull requests and pushes to `main`. Its `ci-success`
-job includes build, tests, race checks, compatibility, generation, security,
-fuzz smoke, and workflow linting. Keep `ci-success` required in branch protection.
-Release Please owns version selection and generated release bookkeeping;
-maintainers review the proposed manifest, changelog, and channel before merging.
-A configuration-only channel switch leaves the previous manifest intact.
+Before publication, resolve the MPL-2.0 policy finding from
+[syntra-rs #76](https://github.com/tinkle-org/syntra-rs/pull/76) for the actual
+UniFFI-enabled dependency graph and generated templates. A default-feature Rust
+license check does not clear the Go SDK. Include required license, attribution,
+and source availability materials in the reviewed source before preparing it.
+See [NOTICE.md](NOTICE.md).
 
-Only a successful `main` push run calls the reusable `Release Please` workflow.
-Only its publication job has write permissions. An older run skips release
-automation if `main` has already advanced; the newer commit must pass CI first.
-Main runs are not automatically cancelled during publication. The SHA check is
-not an atomic lock against a concurrent push, so avoid merging other changes
-while releasing a candidate.
+Keep `main` source-only. Put the release binaries and manifests on a dedicated
+release branch starting at the reviewed source commit; do not merge or cherry-pick
+the binary commit back into `main`. Start the next release from reviewed source
+on `main`, not from the previous release branch or tag.
 
-After a new release is created, a read-only job checks out its exact tag,
-compares its commit with Release Please's reported SHA, validates the GitHub
-prerelease flag, and builds and tests the tagged source with CGO disabled. It
-also downloads the exact module version through `proxy.golang.org`, with fresh
-caches and no direct-VCS fallback, and checks the returned path, version,
-checksums, and origin commit when available. Proxy propagation gets six bounded
-attempts. This is post-publication verification, not an atomic publishing gate:
-a failure cannot undo an already-public tag or release.
+Keep the `ci-success` job required in branch protection, as in the previous
+`Go` workflow. It covers both Linux build and verification matrices. Ordinary
+CI tests fresh builds on source-only commits. Verify committed release files
+against the independent preparation bundle before tagging.
 
-The workflow uses the built-in `GITHUB_TOKEN`, not a PAT. GitHub suppresses new
-workflow runs for PRs, tags, and releases created with that token. Consequently,
-verification runs in the calling workflow rather than on a release event.
-Generated release PRs may have no checks until a maintainer closes and reopens
-them using their own account. Do that after the bot's latest update and require
-fresh checks before merging; do not bypass branch protection. A GitHub App token
-could automate those PR events later, but is not required by this setup.
+## Prepare the candidate
 
-## Start the RC series
+1. On the exact reviewed, source-only commit on `main`, dispatch the
+   [Rust-backed Go SDK workflow](.github/workflows/sdk.yml) with `prepare: true`.
+   Require both native Linux lanes to pass the locked Rust tests, Go tests,
+   race, `cgocheck2`, and offline imports from the module cache and vendor tree.
+   The amd64 build also checks generated binding drift. Go tests use
+   `CGO_ENABLED=1` and no custom build tag.
+   Use reports for that commit and run attempt, not historical results. If
+   retrying, rerun all jobs so both lanes produce inputs for the same attempt.
+2. Download `sdk-verified-<sha>-<attempt>`. It contains two Linux archives,
+   their JSON manifests, and verification reports. Confirm both reports name
+   the same candidate module ZIP SHA-256. Compare each archive's byte count and
+   SHA-256, target, and source checksums with its manifest; `source_commit` must
+   be the reviewed Go commit and `rust` must match [`syntra-rust.json`](syntra-rust.json).
+   In default preparation mode,
+   [`sdk-dist.py`](scripts/sdk-dist.py) verifies a temporary Git `HEAD` snapshot
+   overlaid with the prepared archives and manifests. A passing overlay does not
+   prove what a Git tag or the public proxy contains.
 
-Merge the RC configuration separately from the generated release PR. Preserve
-the existing package settings and set these top-level properties in
-`release-please-config.json`:
+## Verify the tree before tagging
 
-```json
-{
-  "versioning": "prerelease",
-  "prerelease-type": "rc.1",
-  "prerelease": true,
-  "initial-version": "1.0.0-rc.1"
-}
-```
-
-`rc.1` is the initial suffix, not a value to edit for each candidate. The
-prerelease strategy increments the numeric suffix of an existing prerelease.
-Without a prior release, Release Please uses `initial-version` instead of
-bumping through the prerelease strategy. Set it explicitly to `1.0.0-rc.1`;
-RC mode alone would still propose the default initial stable `1.0.0`.
-Once the first release exists, normal prerelease bumping applies. The manifest's
-`0.0.0` bootstrap value is not itself a release.
-
-Wait for the configuration merge's `Go` run and Release Please job to finish.
-Inspect the generated PR's actual manifest and changelog, not just its title.
-If it still proposes stable `1.0.0`, do not merge it. Check the release job logs
-and configuration instead. Release Please may update the existing release PR;
-a new PR number is not required.
-
-Merge the generated RC release PR only after review and successful checks.
-Watch the merge's `Go` run through `release / verify-release`, then verify that
-the GitHub release is a prerelease with the expected tag. In a separate consumer
-module, test the explicit candidate version:
+Set `SDK_BUILD_SHA` to the source commit recorded in the preparation reports.
+In a clean checkout, create the release branch from that exact commit:
 
 ```sh
-go get github.com/tinkle-org/syntra-go@v1.0.0-rc.1
-go test ./...
+git switch -c release/v1.0.0-rc.10 "$SDK_BUILD_SHA"
 ```
 
-Do not use `@latest` to select an RC when a stable release exists. A tag permits
-Go module discovery; it is not proof that pkg.go.dev indexing has completed.
+Add the **exact** tested archives and manifests to the module root in a single
+release commit. It must be a direct child of `SDK_BUILD_SHA` and add only these
+four files:
 
-## Subsequent candidates
+| Platform | Archive | Manifest |
+| --- | --- | --- |
+| Linux amd64 | `libsyntra_go_linux_amd64.a` | `libsyntra_go_linux_amd64.json` |
+| Linux arm64 | `libsyntra_go_linux_arm64.a` | `libsyntra_go_linux_arm64.json` |
 
-Merge candidate fixes through ordinary PRs with conventional commit messages,
-such as `fix: correct connection cleanup`. Keep RC configuration enabled and let
-Release Please propose the next candidate. For this initial 1.0 series,
-`1.0.0-rc.1` should advance to `1.0.0-rc.2`. Always inspect the actual proposed
-version, especially when new features or breaking changes land. Do not manually
-increment the manifest or change `prerelease-type` to `rc.2`.
+Inspect the release commit's Git tree and candidate module ZIP, not just the
+working tree. Both pairs must be present, byte-for-byte identical to the prepared
+inputs. If source changes, rerun preparation from the new reviewed source
+commit. Never amend manifests to claim a different build commit. Do not use
+Git LFS pointers or GitHub Release attachments as a substitute for real blobs in
+the tagged module tree. The ordinary SDK workflow tests source commits only.
 
-Each candidate follows the same review, merge, and tagged-module verification
-sequence. Test the actual tagged version in downstream applications before
-deciding to promote it.
-
-## Promote to stable
-
-Promotion is a separate reviewed configuration PR after an RC has been accepted.
-Set `prerelease` to `false` and `versioning` to `default`, and remove
-`prerelease-type` and the bootstrap-only `initial-version`. Check for per-package
-overrides as well as top-level values.
-Leave `.release-please-manifest.json` at the last released RC version.
-
-To request exactly `1.0.0` rather than relying on an inferred bump, preserve this
-message in the configuration PR's squash-merge commit, including the footer:
-
-```text
-chore: prepare stable 1.0.0 release
-
-Release-As: 1.0.0
-```
-
-The footer is consumed from the merged commit body, not merely the PR title.
-It is a one-time request; avoid a persistent `release-as` config override that
-would force the same version on later runs. Wait for CI and inspect the new
-release PR for manifest `1.0.0`, stable release configuration, and complete
-release notes. Check that the stable notes describe the public 1.0 API and not
-only the small delta since the last RC. Merge the release PR when ready, and
-verify the new `v1.0.0` release is not marked as a prerelease.
-
-The stable tag is a new release commit containing release bookkeeping. Do not
-rename, delete, or move the RC tag. Compare source changes since the accepted
-RC and rerun downstream tests against `v1.0.0`. Future stable versions can then
-follow conventional-commit version bumps. Enter another RC series only through
-an explicit configuration change.
-
-## Failures and retries
-
-If pre-publication CI fails, fix it before retrying; no release should be created
-by that failed run. If only tagged-module verification fails after publication,
-rerun that failed job from the original `Go` workflow run after investigating or
-allowing proxy propagation. Do not rerun successful publication merely to retry
-verification, and do not recreate the tag.
-
-If publication itself fails partway, inspect the GitHub release, tag, merged PR
-labels, and action logs before retrying. A tag/release may already exist even if
-the job failed. Resolve the cause and retry only as appropriate for that state;
-never force-push a released tag. Published defects normally require a new RC or
-patch version.
-
-For local metadata and workflow changes, run:
+With the release commit checked out, run from the module root on **both native
+Linux architectures**. Set `SDK_PREPARED_DIR` to the extracted original
+preparation bundle outside the checkout and `SDK_MIN_GO_BIN` to the Go 1.23.12
+`bin` directory. Use the same bundle and the preparation workflow's build Go
+version on both hosts:
 
 ```sh
-python3 -m unittest discover -s scripts -p 'test_*.py' -v
-actionlint .github/workflows/*.yml
-git diff --check
+python3 scripts/sdk-dist.py --release "$SDK_PREPARED_DIR" \
+  --consumer-go "$SDK_MIN_GO_BIN" \
+  --report "sdk-release-$(go env GOHOSTARCH).json"
 ```
 
-These local checks do not prove hosted Actions permissions or public proxy
-availability. See the upstream [Release Please action documentation](https://github.com/googleapis/release-please-action)
-and [version override documentation](https://github.com/googleapis/release-please#how-do-i-change-the-version-number).
+`--release` requires the exact archives and manifests to be present in `HEAD`;
+it does not add missing files. It also requires the two original CI reports in
+the bundle, and checks that their artifact and ZIP digests match. The script
+serves the candidate ZIP from a file
+proxy and tests a clean root-import consumer offline from the module cache and
+vendor tree, without Rust tools on the consumer's `PATH`, custom tags, or local
+module overrides. Keep both reports and logs. Check that both reports say
+`snapshot: release`, record the release commit as `tree_commit` and the build
+commit as `source_commit`, and agree on `module_zip_sha256`. The local-only
+`--working-tree` mode skips manifest provenance and cannot qualify a release.
+
+Only after approval should a maintainer tag that exact commit and publish the
+matching GitHub prerelease.
+
+## Verify the public module
+
+From a fresh consumer module and caches, run `go mod download -json` for
+`github.com/tinkle-org/syntra-go@v1.0.0-rc.10` with
+`GOPROXY=https://proxy.golang.org`, normal checksum database verification,
+and no direct fallback or workspace overrides. Check the returned module path,
+version, `Sum`, `GoModSum`, and origin commit if reported. Inspect the ZIP for the
+generated files and both archive/manifest pairs, compare their SHA-256 hashes
+against the reviewed release inputs, and repeat native module-cache and vendor
+smoke tests. The prep ZIP is a synthetic version and its whole-ZIP digest is
+not the public module checksum. Allow bounded retries for proxy propagation;
+if the published contents are wrong, use a new version. Never move the tag.

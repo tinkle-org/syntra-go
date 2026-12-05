@@ -295,7 +295,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'tinkle-org/syntra-go' && inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment: go-sdk-publish
+    environment: publish
     permissions:
       actions: read
       contents: write
@@ -306,16 +306,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           repo="repos/$GITHUB_REPOSITORY"
-          if ! gh api "$repo/environments/go-sdk-publish" | jq -e '
+          if ! gh api "$repo/environments/publish" | jq -e '
             .deployment_branch_policy.custom_branch_policies == true and
             any(.protection_rules[]?; .type == "required_reviewers" and
                 .prevent_self_review == true and (.reviewers | length) > 0)' >/dev/null; then
-            echo 'Configure the go-sdk-publish environment before publishing; see RELEASING.md.' >&2
+            echo 'Configure the publish environment before publishing; see RELEASING.md.' >&2
             exit 1
           fi
           if ! gh api "$repo/actions/runs/$GITHUB_RUN_ID/approvals" |
             jq -e --arg actor "$GITHUB_ACTOR" --arg triggering "$GITHUB_TRIGGERING_ACTOR" '
-              any(.[]; .state == "approved" and any(.environments[]?; .name == "go-sdk-publish") and
+              any(.[]; .state == "approved" and any(.environments[]?; .name == "publish") and
                   (.user.login | type) == "string" and
                   (.user.login | ascii_downcase) != ($actor | ascii_downcase) and
                   (.user.login | ascii_downcase) != ($triggering | ascii_downcase))' >/dev/null; then

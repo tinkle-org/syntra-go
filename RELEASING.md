@@ -30,9 +30,10 @@ against the independent preparation bundle before tagging.
 ## Configure publication once
 
 In GitHub Settings, create the `publish` environment. Restrict deployments
-to the `main` branch using **Selected branches and tags**, require a reviewer,
-and disable self-review and admin bypass. The publish job checks the protection
-rules and the run's approval history before writing. Configure the
+to the `main` branch using **Selected branches and tags**. Add the maintainer
+under **Required reviewers**, leave **Prevent self-review** unchecked so the
+maintainer can approve their own run, and disable admin bypass. The publish job
+still requires a recorded approval before writing. Configure the
 tag rules so Actions can create release tags, but not move or delete existing
 ones. Only the publish job needs `contents: write`; no separate token is needed.
 
@@ -46,8 +47,8 @@ offline consumption through the module cache and vendor tree. This mode never
 uses the publication environment.
 
 For a release, enter the version and check `publish`. Once both verification
-jobs pass, approve the `publish` deployment. Confirm the version and
-candidate SHA in the run summary and keep `main` unchanged during publication:
+jobs pass, confirm the version and candidate SHA in the run summary, then
+approve the `publish` deployment. Keep `main` unchanged during publication:
 the final `main` check is not atomic with tag creation. The workflow creates
 the tag and GitHub prerelease, then uses `proxy.golang.org` and the Go checksum
 database to verify the published module against the exact release tree. Go
@@ -67,10 +68,10 @@ beyond the 14-day artifact retention window.
 If publication fails, check whether the tag already exists before retrying.
 If only the GitHub Release is missing, set `VERSION`, `SOURCE_SHA`, and
 `CANDIDATE_SHA` from the original run summary. Verify that the remote tag
-points to that candidate and have an independent `publish` reviewer
-approve the manual recovery for that version and SHA before recreating the
-release record. Record that approval in the release handoff. Do not rerun
-publication or create a tag during recovery.
+points to that candidate. A configured `publish` reviewer must confirm the
+version and candidate SHA and record their approval in the release handoff
+before recreating the release record. The maintainer may approve their own
+recovery. Do not rerun publication or create a tag during recovery.
 
 ```sh
 ref="refs/tags/$VERSION"

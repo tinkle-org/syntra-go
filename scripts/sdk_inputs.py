@@ -30,9 +30,9 @@ def regular(path):
 
 
 def rust_pin(source):
-    """Read the single Rust release identity shared by both build lanes."""
+    """Read the manually maintained Rust release pin."""
     pin = json.loads(regular(source / PIN).read_bytes())
-    patterns = {"tag": r"syntra-ffi-v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?",
+    patterns = {"tag": r"syntra-ffi-v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?",
                 "source_commit": r"[0-9a-f]{40}", "cargo_lock_sha256": r"[0-9a-f]{64}"}
     if not isinstance(pin, dict) or pin.keys() != patterns.keys() or any(
         not isinstance(pin[key], str) or not re.fullmatch(pattern, pin[key])

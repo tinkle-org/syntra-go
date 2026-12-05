@@ -45,6 +45,9 @@ def normalize(raw):
     # Public guards must run before generated argument lowering registers callbacks.
     for public, private, signature in (
         ("ListenTcp", "listenTcp", "(config TcpHostConfig, callbacks HostCallbacks) (*TcpHost, error)"),
+        ("ListenTcpWithRequestPolicy", "listenTcpWithRequestPolicy",
+         "(config TcpHostConfig, callbacks HostCallbacks, policy TcpRequestPolicy, "
+         "policyCallbacks RequestPolicyCallbacks) (*TcpHost, error)"),
         ("ConnectTcp", "connectTcp", "(config TcpClientConfig, cancel *Cancellation) (*TcpClient, error)"),
     ):
         declaration = f"\nfunc {public}{signature} {{\n"

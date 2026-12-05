@@ -16,25 +16,66 @@ import (
 // are reported without their details. Handle must return a RpcReplyPayload or
 // RpcReplyError value, not a pointer, on success.
 func ListenTcp(config TcpHostConfig, callbacks HostCallbacks) (*TcpHost, error) {
-	if nilHostCallbacks(callbacks) || !utf8.ValidString(config.Address) || !utf8.ValidString(config.Scope) {
+	if nilCallback(callbacks) || !validHostConfig(config) {
 		return nil, NewTransportErrorInvalidArgument()
+	}
+	return listenTcp(config, guardedHostCallbacks{callbacks: callbacks})
+}
+
+// ListenTcpWithRequestPolicy starts a listener with opt-in request caps and terminal receipts.
+// Like ListenTcp, it requires explicit method rules. Both callback interfaces must be non-nil.
+// Return value variants, not pointers, from the policy callbacks.
+func ListenTcpWithRequestPolicy(config TcpHostConfig, callbacks HostCallbacks, policy TcpRequestPolicy, policyCallbacks RequestPolicyCallbacks) (*TcpHost, error) {
+	if nilCallback(callbacks) || nilCallback(policyCallbacks) || !validHostConfig(config) || !validPolicyEncoding(policy) {
+		return nil, NewTransportErrorInvalidArgument()
+	}
+	return listenTcpWithRequestPolicy(config, guardedHostCallbacks{callbacks}, policy, guardedRequestPolicyCallbacks{policyCallbacks})
+}
+
+func validHostConfig(config TcpHostConfig) bool {
+	if !utf8.ValidString(config.Address) || !utf8.ValidString(config.Scope) {
+		return false
 	}
 	for _, mode := range config.Modes {
 		if !validChannelMode(mode) {
-			return nil, NewTransportErrorInvalidArgument()
+			return false
 		}
 	}
 	for _, rule := range config.MethodRules {
 		if !validChannelMode(rule.Mode) || !utf8.ValidString(rule.Principal) || !utf8.ValidString(rule.Method) {
-			return nil, NewTransportErrorInvalidArgument()
+			return false
 		}
 		switch rule.Admission {
 		case AdmissionAllow, AdmissionDeny, AdmissionWithdraw:
 		default:
-			return nil, NewTransportErrorInvalidArgument()
+			return false
 		}
 	}
-	return listenTcp(config, guardedHostCallbacks{callbacks: callbacks})
+	return true
+}
+
+// Apply the Rust policy's outer size limits before the generated converter allocates a buffer.
+func validPolicyEncoding(policy TcpRequestPolicy) bool {
+	validMethod := func(name string) bool { return len(name) <= 512 && utf8.ValidString(name) }
+	if len(policy.BudgetMethods) > 256 || len(policy.TerminalMethods) > 256 {
+		return false
+	}
+	for _, method := range policy.BudgetMethods {
+		if !validMethod(method) {
+			return false
+		}
+	}
+	for _, entry := range policy.TerminalMethods {
+		if !validMethod(entry.Method) || len(entry.Payloads) > 8 {
+			return false
+		}
+		for _, payload := range entry.Payloads {
+			if len(payload) > 1024 {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // ConnectTcp dials a numeric IP and port and waits for readiness within the
@@ -52,8 +93,8 @@ func validChannelMode(mode ChannelMode) bool {
 	return mode == ChannelModeBootstrap || mode == ChannelModeReturning
 }
 
-// nilHostCallbacks also rejects typed nil implementations hidden in the interface.
-func nilHostCallbacks(callbacks HostCallbacks) bool {
+// nilCallback also rejects typed nil implementations hidden in an interface.
+func nilCallback(callbacks any) bool {
 	v := reflect.ValueOf(callbacks)
 	switch v.Kind() {
 	case reflect.Invalid:
@@ -128,4 +169,59 @@ func (g guardedHostCallbacks) Handle(ctx *WorkContext, peer BoundPeer, method st
 		}
 	}
 	return nil, NewCallbackErrorFailed()
+}
+
+type guardedRequestPolicyCallbacks struct {
+	callbacks RequestPolicyCallbacks
+}
+
+func (g guardedRequestPolicyCallbacks) RequestCap(ctx *WorkContext, peer BoundPeer, method string, payload []byte) (*uint32, error) {
+	return callHostCallback(func() (*uint32, error) { return g.callbacks.RequestCap(ctx, peer, method, payload) })
+}
+
+func (g guardedRequestPolicyCallbacks) PrepareTerminal(ctx *WorkContext, peer BoundPeer, method string, payload []byte) (TerminalDecision, error) {
+	decision, err := callHostCallback(func() (TerminalDecision, error) {
+		return g.callbacks.PrepareTerminal(ctx, peer, method, payload)
+	})
+	if err != nil {
+		return nil, err
+	}
+	switch v := decision.(type) {
+	case TerminalDecisionPassThrough, TerminalDecisionReject:
+		return v, nil
+	case TerminalDecisionRetire:
+		if len(v.Operation) <= 4096 {
+			return v, nil
+		}
+	}
+	return nil, NewCallbackErrorFailed()
+}
+
+func (g guardedRequestPolicyCallbacks) ObserveTerminal(ctx *WorkContext, channel VerifiedChannel, claim *TerminalClaim) (TerminalEvidence, error) {
+	evidence, err := callHostCallback(func() (TerminalEvidence, error) {
+		return g.callbacks.ObserveTerminal(ctx, channel, claim)
+	})
+	if err != nil {
+		return nil, err
+	}
+	switch v := evidence.(type) {
+	case TerminalEvidenceActive, TerminalEvidenceHardDenied, TerminalEvidenceUnknown:
+		return v, nil
+	case TerminalEvidenceOwnedPending:
+		if len(v.Reservation) == 32 {
+			return v, nil
+		}
+	case TerminalEvidenceOwnedOutcome:
+		if len(v.Reservation) == 32 && v.OutcomeId != 0 {
+			return v, nil
+		}
+	}
+	return nil, NewCallbackErrorFailed()
+}
+
+func (g guardedRequestPolicyCallbacks) CommitTerminal(ctx *WorkContext, channel VerifiedChannel, claim TerminalClaim) error {
+	_, err := callHostCallback(func() (struct{}, error) {
+		return struct{}{}, g.callbacks.CommitTerminal(ctx, channel, claim)
+	})
+	return err
 }

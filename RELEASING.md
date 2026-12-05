@@ -1,11 +1,18 @@
 # Releasing Syntra Go
 
-The first Rust-backed Go candidate is an independent TCP SDK. It does not
-qualify the SDK for `client-api`; see the [scope and limits](README.md#scope-and-limits).
+The [Rust-backed Go SDK workflow](.github/workflows/sdk.yml) publishes the
+Go module using the reviewed pin in [`syntra-rust.json`](syntra-rust.json).
+See the [install instructions](README.md#install-on-linux) for the planned
+prerelease and the [scope and limits](README.md#scope-and-limits) for deployment.
 
-Start a release from [Rust-backed Go SDK](.github/workflows/sdk.yml) on `main`.
-The workflow uses the reviewed Rust pin already in the repository; it does not
-pick a new Rust version. The upstream `syntra-ffi` tag is not a Go release.
+## Go version sequence
+
+The root [Release Please manifest](.release-please-manifest.json) starts at
+Go `1.0.0-rc.4`. After Go `v1.0.0-rc.9`, the next version is `v1.0.0-rc.12`
+because the two intervening versions are retired. Go and Rust FFI version
+numbers are independent; the release workflow does not pick a new Rust version.
+
+## Preflight checks
 
 Before preparation, confirm the version-specific UniFFI license exceptions have
 been approved in [`syntra-rs/deny.toml`](https://github.com/tinkle-org/syntra-rs/blob/main/deny.toml)
@@ -17,76 +24,118 @@ Confirm recipients can obtain the exact corresponding source from the links
 without signing in. Review the exceptions and source links again when the Rust
 or generator pin changes.
 
-Keep `main` source-only. The workflow creates a release commit as a direct
-child of the tested `main` commit. It adds only the two static archives and
-their two manifests. The tag points to that commit; no release branch or PR
-is pushed. Go reads the module from the tag's Git tree, not GitHub attachments.
-
-Keep the `ci-success` job required in branch protection, as in the previous
-`Go` workflow. It covers both Linux build and verification matrices. Ordinary
-CI tests fresh builds on source-only commits. Verify committed release files
-against the independent preparation bundle before tagging.
-
 ## Configure publication once
 
-In GitHub Settings, create the `publish` environment. Restrict deployments
-to the `main` branch using **Selected branches and tags**. Add the maintainer
-under **Required reviewers**, leave **Prevent self-review** unchecked so the
-maintainer can approve their own run, and disable admin bypass. The publish job
-still requires a recorded approval before writing. Configure the
-tag rules so Actions can create release tags, but not move or delete existing
-ones. Only the publish job needs `contents: write`; no separate token is needed.
+- Keep `ci-success` required in `main` branch protection. It requires both
+  Linux build and consumer verification matrices to pass. Do not bypass branch
+  protection to merge a Release Please PR. If PR approval is required, dismiss
+  stale approvals when new commits are pushed to the PR.
+- Set the repository variable `RELEASE_PLEASE_ACTOR` to the GitHub login that
+  authors release PRs. Set the repository secret `RELEASE_PLEASE_TOKEN` to a
+  fine-grained personal access token for that account, scoped to
+  `tinkle-org/syntra-go` with Contents and Pull requests write access and
+  Issues write access as needed for labels. The proposal job checks the token
+  owner before writing and does not fall back to `GITHUB_TOKEN`. Rotate the
+  token under the same login; changing the actor also changes the author check
+  for the current manifest's release PR. The proposal account must not bypass
+  branch protection or release tag rules. Only the protected publish job gets
+  `contents: write` on the workflow token, which it uses to publish.
+- Enable **Allow squash merging** and use **Squash and merge** for release
+  PRs. A merge commit or a rebase that splits the release files across commits
+  does not pass the release planner.
+- In GitHub Settings, create the `publish` environment. Use **Selected branches
+  and tags** to allow only deployments from the `main` branch. Add a maintainer
+  under **Required reviewers**, leave **Prevent self-review** unchecked so the
+  maintainer can approve their own run, and disable admin bypass. The job checks
+  for a recorded approval before it writes. Configure release tag rules to allow
+  the publish job to create a tag while prohibiting moves and deletions. Do not
+  bypass those rules for a release or during recovery.
 
-## Rehearse or release
+## Review and publish a release
 
-Leave `publish` unchecked and enter `release_version: v1.0.0-rc.10` to rehearse.
-The workflow builds both Linux archives, creates an unpublished release commit,
-and runs `sdk-dist.py --release` against that exact commit on native amd64 and
-arm64. It verifies the original archive hashes, the tested module ZIP, and
-offline consumption through the module cache and vendor tree. This mode never
-uses the publication environment.
+1. After CI passes on upstream `main`, eligible runs can open or update a
+   release PR. The workflow installs dependencies from the pinned Release Please
+   action's lockfile and calls only the library's PR entry point. Release Please
+   updates only the manifest and changelog in the PR; it does not tag or publish.
+2. Review the version and changelog, and confirm the Rust pin at the release
+   PR head matches `main`. If the pin moved, let the proposal job refresh the
+   PR and rerun its checks before merging. Squash merge only after the required
+   checks pass. After `ci-success` passes on the merge push, the planner checks
+   the author, the PR and squash commit file lists, and that the manifest,
+   changelog, and inherited Rust pin match the reviewed PR head byte for byte.
+3. The workflow assembles one unpublished release commit as a direct child of
+   the tested `main` commit. It adds only two static archives and their two
+   manifests; `main` stays source-only. Native Linux amd64 and arm64 jobs verify
+   that exact child against the original preparation bundle, including the ZIP
+   and offline module-cache and vendor consumption. The workflow does not push
+   a packaging branch or PR.
+4. After both `verify-release` jobs pass, check the Go version, tested source
+   SHA, and candidate SHA in the run summary and confirm the Rust pin. Approve
+   the protected `publish` deployment for that run. Keep `main` unchanged
+   during publication: the final `main` check is not atomic with tag creation.
+5. The workflow tags the verified child and creates a GitHub prerelease. The
+   notes record the Go version, tested source SHA, and verified release SHA,
+   as well as the Rust FFI tag and source SHA. They link to the release PR and
+    changelog at the reviewed squash commit. Public verification checks the
+    published prerelease and that the tag points to the verified child. It
+   compares the module from `proxy.golang.org` with that tree using the Go
+   checksum database. Go reads from the tag's Git tree, not GitHub attachments.
+   A tag can be fetchable even if a later step fails.
 
-For a release, enter the version and check `publish`. Once both verification
-jobs pass, confirm the version and candidate SHA in the run summary, then
-approve the `publish` deployment. Keep `main` unchanged during publication:
-the final `main` check is not atomic with tag creation. The workflow creates
-the tag and GitHub prerelease, then uses `proxy.golang.org` and the Go checksum
-database to verify the published module against the exact release tree. Go
-consumers can fetch the tag even if the later GitHub Release or proxy check fails.
+## Manual workflow modes
 
-Leave `release_version` blank to run ordinary CI. With a blank version,
-`prepare: true` additionally uploads the verified archive bundle without
-constructing a release commit. Neither mode publishes anything. There is no
-need to download the bundle for the automated release.
+Run the workflow on upstream `main` for release modes. `workflow_dispatch`
+takes a `mode`, not a release version. The planner reads the version from the
+merged release manifest.
+
+| Mode | Result |
+| --- | --- |
+| `ci` (default) | Run ordinary CI. On upstream `main`, an eligible run can update the release PR. |
+| `prepare` | Upload verified archives, manifests, and consumer reports without assembling or publishing a release commit. |
+| `rehearse` | Assemble and verify the child for a pending merged release PR. Does not use the `publish` environment. |
+| `publish` | Retry the pending merged release at the same version, with fresh preparation, exact-child verification, and protected approval. Requires the reviewed manifest, changelog, and Rust pin, and no existing tag or Release. |
 
 ## Failure recovery
 
-Before a tag exists, rerun **all jobs** or start a fresh dispatch so the proofs
-and archives come from one run attempt. Keep any release evidence you need
-beyond the 14-day artifact retention window.
+If publication fails, first check whether the tag exists. Before it exists,
+rerun **all jobs** or dispatch `mode: publish` on `main` for the same pending
+version. The archives and proofs must come from one run attempt. If `main`
+advanced, start a fresh dispatch; both `rehearse` and `publish` require the
+manifest, changelog, and Rust pin to match the reviewed squash commit. Other
+intervening source changes are included and tested, so confirm the new source
+SHA before approval. Retain the candidate and its proofs if you need the
+evidence beyond the 14-day artifact retention window.
 
-If publication fails, check whether the tag already exists before retrying.
-If only the GitHub Release is missing, set `VERSION`, `SOURCE_SHA`, and
-`CANDIDATE_SHA` from the original run summary. Verify that the remote tag
-points to that candidate. A configured `publish` reviewer must confirm the
-version and candidate SHA and record their approval in the release handoff
-before recreating the release record. The maintainer may approve their own
-recovery. Do not rerun publication or create a tag during recovery.
+If the exact verified tag exists and only the GitHub Release is missing,
+recover the release metadata only. Set `VERSION`, `SOURCE_SHA`, and
+`CANDIDATE_SHA` from the original run summary and `RUST_TAG` and `RUST_SHA`
+from `syntra-rust.json` at that verified candidate. Verify against the original
+proofs that the remote tag points to the tested child. A configured `publish`
+reviewer must confirm the version and candidate SHA and record their approval
+in the release handoff before recreating the record. The maintainer may approve
+their own recovery. Do not rerun publication or create, move, or delete a tag.
 
 ```sh
 ref="refs/tags/$VERSION"
-test "$(git ls-remote origin "$ref")" = "$(printf '%s\t%s' "$CANDIDATE_SHA" "$ref")" &&
+test "$(git ls-remote --refs origin "$ref")" = "$(printf '%s\t%s' "$CANDIDATE_SHA" "$ref")" &&
   gh release create "$VERSION" --verify-tag --prerelease --latest=false --title "$VERSION" \
-    --notes "Go source: $SOURCE_SHA. Verified release commit: $CANDIDATE_SHA. See NOTICE.md in the module for license and source links."
+    --notes "Syntra Go $VERSION. Go source: $SOURCE_SHA. Verified release commit: $CANDIDATE_SHA. Rust pin: $RUST_TAG at $RUST_SHA. See NOTICE.md in the module for license and source links."
 ```
 
-To recheck the public module, check out that verified tag locally and run:
+If only the public check failed, rerun `verify-public` while the evidence is
+available. If the proxy has not picked up the tag, wait and retry. To recheck
+the public module locally, set `VERSION` to the Go version (including the `v`
+prefix) and `CANDIDATE_SHA` to the full verified candidate SHA, both from the
+original run summary, not from a local tag. From the root of a clean checkout
+with `origin` pointing to the upstream repository, run:
 
 ```sh
-python3 scripts/sdk-dist.py --public-version "$VERSION"
+test -n "${VERSION:-}" && test -n "${CANDIDATE_SHA:-}" &&
+  git fetch --no-tags origin "refs/tags/$VERSION" &&
+  test "$(git rev-parse --verify FETCH_HEAD)" = "$CANDIDATE_SHA" &&
+  git checkout --detach "$CANDIDATE_SHA" &&
+  python3 scripts/sdk-dist.py --public-version "$VERSION"
 ```
 
 If the published contents are wrong, release a new version. Never move or reuse
 a tag: Go's proxy and checksum database may already have recorded the old bytes.
-If the proxy has not picked up the tag, wait and rerun only the public
-verification job, or use the command above.

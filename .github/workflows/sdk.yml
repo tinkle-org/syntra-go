@@ -219,7 +219,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode }}
-          RELEASE_PLEASE_ACTOR: ${{ vars.RELEASE_PLEASE_ACTOR }}
         run: |
           test "$GITHUB_REPOSITORY" = tinkle-org/syntra-go && test "$GITHUB_REF" = refs/heads/main || {
             echo 'Release modes require upstream main.' >&2
@@ -236,8 +235,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: read
-      pull-requests: read
+      contents: write
+      issues: write
+      pull-requests: write
     concurrency:
       group: sdk-release-pr
       cancel-in-progress: false
@@ -254,13 +254,11 @@ jobs:
           ref: 45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
           path: release-please-tool
           persist-credentials: false
-      - name: Install locked Release Please dependencies without credentials
+      - name: Install locked Release Please dependencies
         run: npm ci --prefix release-please-tool --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Update the release PR after rechecking main and publication state
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_PLEASE_ACTOR: ${{ vars.RELEASE_PLEASE_ACTOR }}
-          RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: |
           git fetch --unshallow --no-tags origin "$GITHUB_SHA"
           node scripts/sdk-release-plan.cjs propose ci

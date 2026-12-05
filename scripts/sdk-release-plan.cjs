@@ -9,6 +9,7 @@ const reviewedFiles = [...releaseFiles, 'syntra-rust.json'];
 const legacyTag = 'v1.0.0-rc.4';
 const legacySource = '2b0bedde59b088bb6ce8839ccd6a6d4d09f7dc0a';
 const releaseBranch = 'release-please--branches--main--components--syntra-go';
+const releaseActor = 'github-actions[bot]';
 const shaPattern = /^[a-f0-9]{40}$/;
 const pending = 'autorelease: pending';
 const tagged = 'autorelease: tagged';
@@ -51,8 +52,7 @@ function exactReleaseFiles(paths) {
   return paths.length === releaseFiles.length && releaseFiles.every(path => paths.includes(path));
 }
 
-async function reviewedPR(api, git, repo, actor, merge, tag) {
-  if (!actor) throw new Error('Set the repository variable RELEASE_PLEASE_ACTOR');
+async function reviewedPR(api, git, repo, merge, tag) {
   const prs = (await api(`commits/${merge}/pulls`)).filter(pr =>
     pr.merged_at && pr.merge_commit_sha === merge && pr.base.ref === 'main' &&
     pr.base.repo.full_name === repo && pr.head.ref === releaseBranch &&
@@ -60,8 +60,8 @@ async function reviewedPR(api, git, repo, actor, merge, tag) {
   if (prs.length !== 1) throw new Error(`No unique merged Release Please PR for ${tag} at ${merge}`);
   const pr = prs[0];
   if (!shaPattern.test(pr.head.sha) || !Number.isSafeInteger(pr.number)) throw new Error('Invalid release PR identity');
-  if (pr.user?.login?.toLowerCase() !== actor.toLowerCase()) {
-    throw new Error(`Release PR #${pr.number} was not authored by RELEASE_PLEASE_ACTOR`);
+  if (pr.user?.login !== releaseActor) {
+    throw new Error(`Release PR #${pr.number} was not authored by ${releaseActor}`);
   }
   // Ask for one extra entry so an oversized file list can't be truncated to the allowed set.
   const files = await api(`pulls/${pr.number}/files?per_page=${releaseFiles.length + 1}`);
@@ -86,7 +86,7 @@ function requireReviewedTree(git, merge, source) {
   }
 }
 
-async function plan({ api, git, repo, actor, head, mode }) {
+async function plan({ api, git, repo, head, mode }) {
   const explicit = mode === 'publish' || mode === 'rehearse';
   if ((await api('git/ref/heads/main')).object.sha !== head) {
     if (explicit) throw new Error('main advanced; start a fresh dispatch on main');
@@ -116,7 +116,7 @@ async function plan({ api, git, repo, actor, head, mode }) {
     throw new Error('Squash merge the release PR so one commit changes only the manifest and changelog');
   }
   requireNextTag(readTag(git('show', `${parent}:${manifestFile}`)), tag);
-  const pr = await reviewedPR(api, git, repo, actor, merge, tag);
+  const pr = await reviewedPR(api, git, repo, merge, tag);
 
   if (release) {
     if (!ref || ref.object.type !== 'commit' || !shaPattern.test(ref.object.sha)) throw new Error(`Missing lightweight release tag ${tag}`);
@@ -150,32 +150,23 @@ function protectProposal(manifest, previous, checkMain) {
   };
 }
 
-async function verifyProposalCredential(actor, token, readUser) {
-  if (!actor) throw new Error('Set the repository variable RELEASE_PLEASE_ACTOR');
-  if (!token) throw new Error('Set the repository secret RELEASE_PLEASE_TOKEN for release PRs');
-  if ((await readUser(token)).login?.toLowerCase() !== actor.toLowerCase()) {
-    throw new Error('RELEASE_PLEASE_TOKEN does not belong to RELEASE_PLEASE_ACTOR');
-  }
-}
-
 async function main() {
   const { GITHUB_API_URL, GITHUB_REPOSITORY: repo, GITHUB_SHA: head, GITHUB_REF,
-    GITHUB_EVENT_NAME, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY, GH_TOKEN, RELEASE_PLEASE_TOKEN } = process.env;
-  const actor = process.env.RELEASE_PLEASE_ACTOR?.trim();
+    GITHUB_EVENT_NAME, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY, GH_TOKEN } = process.env;
   if (repo !== 'tinkle-org/syntra-go' || GITHUB_REF !== 'refs/heads/main') throw new Error('Release automation requires upstream main');
+  if (!GH_TOKEN) throw new Error('Release automation requires GH_TOKEN from github.token');
   const [command, mode] = process.argv.slice(2);
-  const read = async (path, token, missing = false) => {
-    const response = await fetch(`${GITHUB_API_URL}/${path}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+  const api = async (path, missing = false) => {
+    const response = await fetch(`${GITHUB_API_URL}/repos/${repo}/${path}`, {
+      headers: { Authorization: `Bearer ${GH_TOKEN}`, Accept: 'application/vnd.github+json' },
       redirect: 'error', signal: AbortSignal.timeout(30_000),
     });
     if (missing && response.status === 404) return null;
     if (!response.ok) throw new Error(`GitHub read ${path} failed (${response.status})`);
     return response.json();
   };
-  const api = (path, missing) => read(`repos/${repo}/${path}`, GH_TOKEN, missing);
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-  const state = await plan({ api, git, repo, actor, head, mode: GITHUB_EVENT_NAME === 'push' ? 'push' : mode });
+  const state = await plan({ api, git, repo, head, mode: GITHUB_EVENT_NAME === 'push' ? 'push' : mode });
   if (command === 'plan') {
     for (const [key, value] of Object.entries(state)) appendFileSync(GITHUB_OUTPUT, `${key}=${value}\n`);
     if (state.version) {
@@ -188,10 +179,9 @@ async function main() {
   }
   if (command !== 'propose') throw new Error('Expected plan or propose');
   if (!state.previous_source) return;
-  await verifyProposalCredential(actor, RELEASE_PLEASE_TOKEN, token => read('user', token));
   const { GitHub, Manifest } = require(resolve('release-please-tool/node_modules/release-please'));
   const [owner, name] = repo.split('/');
-  const github = await GitHub.create({ owner, repo: name, defaultBranch: 'main', token: RELEASE_PLEASE_TOKEN });
+  const github = await GitHub.create({ owner, repo: name, defaultBranch: 'main', token: GH_TOKEN });
   const checkMain = async () => {
     if ((await api('git/ref/heads/main')).object.sha === head) return true;
     console.log('main advanced; leaving release PR updates to its CI run');
@@ -219,4 +209,4 @@ if (require.main === module) main().catch(error => {
   process.exitCode = 1;
 });
 
-module.exports = { nextTag, plan, protectProposal, verifyProposalCredential };
+module.exports = { nextTag, plan, protectProposal };

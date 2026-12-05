@@ -30,16 +30,12 @@ or generator pin changes.
   Linux build and consumer verification matrices to pass. Do not bypass branch
   protection to merge a Release Please PR. If PR approval is required, dismiss
   stale approvals when new commits are pushed to the PR.
-- Set the repository variable `RELEASE_PLEASE_ACTOR` to the GitHub login that
-  authors release PRs. Set the repository secret `RELEASE_PLEASE_TOKEN` to a
-  fine-grained personal access token for that account, scoped to
-  `tinkle-org/syntra-go` with Contents and Pull requests write access and
-  Issues write access as needed for labels. The proposal job checks the token
-  owner before writing and does not fall back to `GITHUB_TOKEN`. Rotate the
-  token under the same login; changing the actor also changes the author check
-  for the current manifest's release PR. The proposal account must not bypass
-  branch protection or release tag rules. Only the protected publish job gets
-  `contents: write` on the workflow token, which it uses to publish.
+- Keep **Allow GitHub Actions to create and approve pull requests** enabled
+  under **Settings → Actions → General → Workflow permissions** so Release
+  Please can open and update PRs as `github-actions[bot]`. The proposal job uses
+  `GITHUB_TOKEN`; no personal access token, custom secret, or repository variable
+  is required. Its token needs `contents: write` to update the PR branch; the
+  workflow's separate `publish` job gates tagging on maintainer approval.
 - Enable **Allow squash merging** and use **Squash and merge** for release
   PRs. A merge commit or a rebase that splits the release files across commits
   does not pass the release planner.
@@ -57,27 +53,33 @@ or generator pin changes.
    release PR. The workflow installs dependencies from the pinned Release Please
    action's lockfile and calls only the library's PR entry point. Release Please
    updates only the manifest and changelog in the PR; it does not tag or publish.
-2. Review the version and changelog, and confirm the Rust pin at the release
+2. When automation opens or updates the release PR with `GITHUB_TOKEN`, GitHub
+   [requires approval to run PR CI](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow).
+   A maintainer with write access selects **Approve workflows to run** in the
+   PR merge box. This starts CI; approval for the `publish` deployment comes
+   later.
+3. Review the version and changelog, and confirm the Rust pin at the release
    PR head matches `main`. If the pin moved, let the proposal job refresh the
-   PR and rerun its checks before merging. Squash merge only after the required
-   checks pass. After `ci-success` passes on the merge push, the planner checks
-   the author, the PR and squash commit file lists, and that the manifest,
-   changelog, and inherited Rust pin match the reviewed PR head byte for byte.
-3. The workflow assembles one unpublished release commit as a direct child of
+   PR. Squash merge only after the required `ci-success` check passes for the
+   current PR head. After `ci-success` passes on the merge push,
+   the release planner requires `github-actions[bot]` as the PR author. It checks
+   the PR and squash commit file lists and verifies that the manifest, changelog,
+   and inherited Rust pin match the reviewed PR head byte for byte.
+4. The workflow assembles one unpublished release commit as a direct child of
    the tested `main` commit. It adds only two static archives and their two
    manifests; `main` stays source-only. Native Linux amd64 and arm64 jobs verify
    that exact child against the original preparation bundle, including the ZIP
    and offline module-cache and vendor consumption. The workflow does not push
    a packaging branch or PR.
-4. After both `verify-release` jobs pass, check the Go version, tested source
+5. After both `verify-release` jobs pass, check the Go version, tested source
    SHA, and candidate SHA in the run summary and confirm the Rust pin. Approve
    the protected `publish` deployment for that run. Keep `main` unchanged
    during publication: the final `main` check is not atomic with tag creation.
-5. The workflow tags the verified child and creates a GitHub prerelease. The
+6. The workflow tags the verified child and creates a GitHub prerelease. The
    notes record the Go version, tested source SHA, and verified release SHA,
    as well as the Rust FFI tag and source SHA. They link to the release PR and
-    changelog at the reviewed squash commit. Public verification checks the
-    published prerelease and that the tag points to the verified child. It
+   changelog at the reviewed squash commit. Public verification checks the
+   published prerelease and that the tag points to the verified child. It
    compares the module from `proxy.golang.org` with that tree using the Go
    checksum database. Go reads from the tag's Git tree, not GitHub attachments.
    A tag can be fetchable even if a later step fails.

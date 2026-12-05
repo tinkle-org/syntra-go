@@ -1,9 +1,8 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { nextTag, plan, protectProposal, verifyProposalCredential } = require('./sdk-release-plan.cjs');
+const { nextTag, plan, protectProposal } = require('./sdk-release-plan.cjs');
 
 const repo = 'tinkle-org/syntra-go';
-const releaseActor = 'syntra-release';
 const merge = 'a'.repeat(40);
 const later = 'b'.repeat(40);
 const prHead = 'c'.repeat(40);
@@ -18,7 +17,7 @@ const rc5 = 'v1.0.0-rc.5';
 const legacySource = '2b0bedde59b088bb6ce8839ccd6a6d4d09f7dc0a';
 
 function fixture({ head = merge, remote = head, tag = rc5, previous = rc4,
-  mode = 'push', publication, ref, actor = releaseActor, prPatch = {},
+  mode = 'push', publication, ref, prPatch = {},
   prFiles = releaseFiles.map(filename => ({ filename, status: 'modified' })),
   mergeFiles = releaseFiles, parents = parent, reviewedPatch = {}, laterPatch = {} } = {}) {
   const reads = {
@@ -28,7 +27,7 @@ function fixture({ head = merge, remote = head, tag = rc5, previous = rc4,
     [`git/commits/${child}`]: { parents: [{ sha: later }] },
     [`commits/${merge}/pulls`]: [{
       number: 41, merged_at: 'time', merge_commit_sha: merge,
-      user: { login: releaseActor },
+      user: { login: 'github-actions[bot]' },
       base: { ref: 'main', repo: { full_name: repo } },
       head: { sha: prHead, ref: 'release-please--branches--main--components--syntra-go', repo: { full_name: repo } },
       labels: [{ name: 'autorelease: pending' }], ...prPatch,
@@ -54,7 +53,7 @@ function fixture({ head = merge, remote = head, tag = rc5, previous = rc4,
     gitResults[`rev-parse ${later}:${file}`] = laterPatch[file] ?? sha;
   }
   return {
-    repo, actor, head, mode,
+    repo, head, mode,
     api: async path => { assert.ok(Object.hasOwn(reads, path), path); return reads[path]; },
     git: (...args) => {
       const command = args.join(' ');
@@ -89,8 +88,9 @@ test('stale main, unrelated PR or missing/untrusted author cannot publish', asyn
   await assert.rejects(plan(fixture({ remote: later, mode: 'publish' })), /main advanced/);
   await assert.rejects(plan(fixture({ prPatch: { merge_commit_sha: later } })), /No unique merged/);
   await assert.rejects(plan(fixture({ prPatch: { head: { ref: 'other-branch' } } })), /No unique merged/);
-  await assert.rejects(plan(fixture({ actor: '' })), /Set the repository variable RELEASE_PLEASE_ACTOR/);
-  await assert.rejects(plan(fixture({ prPatch: { user: { login: 'other-user' } } })), /not authored by RELEASE_PLEASE_ACTOR/);
+  for (const user of [null, { login: 'other-user' }]) {
+    await assert.rejects(plan(fixture({ prPatch: { user } })), /not authored by github-actions\[bot\]/);
+  }
 });
 
 test('the squash and PR can change exactly the manifest and changelog', async () => {
@@ -165,13 +165,4 @@ test('Release Please uses the same exact next tag and cannot use stale main', as
   const skipped = mockManifest('v1.0.0-rc.9', 'v1.0.0-rc.12');
   protectProposal(skipped, 'v1.0.0-rc.9', async () => true);
   assert.deepEqual(await skipped.buildPullRequests(), [{ version: '1.0.0-rc.12' }]);
-});
-
-test('proposal token must be available, valid and owned by the configured author', async () => {
-  const unread = () => assert.fail('No API call for missing credentials');
-  await assert.rejects(verifyProposalCredential('', 'token', unread), /RELEASE_PLEASE_ACTOR/);
-  await assert.rejects(verifyProposalCredential(releaseActor, '', unread), /RELEASE_PLEASE_TOKEN/);
-  await assert.rejects(verifyProposalCredential(releaseActor, 'token', () => { throw new Error('401'); }), /401/);
-  await assert.rejects(verifyProposalCredential(releaseActor, 'token', () => ({ login: 'other-user' })), /does not belong/);
-  await verifyProposalCredential(releaseActor.toUpperCase(), 'token', () => ({ login: releaseActor }));
 });

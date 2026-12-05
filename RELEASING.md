@@ -29,7 +29,7 @@ against the independent preparation bundle before tagging.
 
 ## Configure publication once
 
-In GitHub Settings, create the `go-sdk-publish` environment. Restrict deployments
+In GitHub Settings, create the `publish` environment. Restrict deployments
 to the `main` branch using **Selected branches and tags**, require a reviewer,
 and disable self-review and admin bypass. The publish job checks the protection
 rules and the run's approval history before writing. Configure the
@@ -46,7 +46,7 @@ offline consumption through the module cache and vendor tree. This mode never
 uses the publication environment.
 
 For a release, enter the version and check `publish`. Once both verification
-jobs pass, approve the `go-sdk-publish` deployment. Confirm the version and
+jobs pass, approve the `publish` deployment. Confirm the version and
 candidate SHA in the run summary and keep `main` unchanged during publication:
 the final `main` check is not atomic with tag creation. The workflow creates
 the tag and GitHub prerelease, then uses `proxy.golang.org` and the Go checksum
@@ -67,7 +67,7 @@ beyond the 14-day artifact retention window.
 If publication fails, check whether the tag already exists before retrying.
 If only the GitHub Release is missing, set `VERSION`, `SOURCE_SHA`, and
 `CANDIDATE_SHA` from the original run summary. Verify that the remote tag
-points to that candidate and have an independent `go-sdk-publish` reviewer
+points to that candidate and have an independent `publish` reviewer
 approve the manual recovery for that version and SHA before recreating the
 release record. Record that approval in the release handoff. Do not rerun
 publication or create a tag during recovery.

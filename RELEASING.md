@@ -124,10 +124,16 @@ test "$(git ls-remote --refs origin "$ref")" = "$(printf '%s\t%s' "$CANDIDATE_SH
 
 If only the public check failed, rerun `verify-public` while the evidence is
 available. If the proxy has not picked up the tag, wait and retry. To recheck
-locally, check out the verified tag and run:
+the public module locally, set `VERSION` to the Go version (including the `v`
+prefix) and `CANDIDATE_SHA` to the full verified candidate SHA, both from the
+original run summary, not from a local tag. From the root of a clean checkout
+with `origin` pointing to the upstream repository, run:
 
 ```sh
-test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA" &&
+test -n "${VERSION:-}" && test -n "${CANDIDATE_SHA:-}" &&
+  git fetch --no-tags origin "refs/tags/$VERSION" &&
+  test "$(git rev-parse --verify FETCH_HEAD)" = "$CANDIDATE_SHA" &&
+  git checkout --detach "$CANDIDATE_SHA" &&
   python3 scripts/sdk-dist.py --public-version "$VERSION"
 ```
 

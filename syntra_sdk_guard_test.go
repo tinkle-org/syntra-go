@@ -7,7 +7,9 @@ import (
 	"testing"
 )
 
-type malformedPolicyCallbacks struct{}
+type malformedPolicyCallbacks struct {
+	outcome TerminalEvidenceOwnedOutcome
+}
 
 func (*malformedPolicyCallbacks) RequestCap(*WorkContext, BoundPeer, string, []byte) (*uint32, error) {
 	panic("private callback panic")
@@ -17,8 +19,8 @@ func (*malformedPolicyCallbacks) PrepareTerminal(*WorkContext, BoundPeer, string
 	return &TerminalDecisionReject{}, nil
 }
 
-func (*malformedPolicyCallbacks) ObserveTerminal(*WorkContext, VerifiedChannel, *TerminalClaim) (TerminalEvidence, error) {
-	return TerminalEvidenceOwnedOutcome{}, nil
+func (c *malformedPolicyCallbacks) ObserveTerminal(*WorkContext, VerifiedChannel, *TerminalClaim) (TerminalEvidence, error) {
+	return c.outcome, nil
 }
 
 func (*malformedPolicyCallbacks) CommitTerminal(*WorkContext, VerifiedChannel, TerminalClaim) error {
@@ -46,5 +48,24 @@ func TestSDKGuardedRequestPolicyCallbacks(t *testing.T) {
 	if validPolicyEncoding(TcpRequestPolicy{BudgetMethods: []string{"/fixture/\xff"}}) ||
 		validPolicyEncoding(TcpRequestPolicy{TerminalMethods: []TerminalMethod{{Method: "/fixture/Test", Payloads: [][]byte{make([]byte, 1025)}}}}) {
 		t.Fatal("invalid method encoding or oversized receipt passed the guard")
+	}
+}
+
+func TestSDKGuardedRequestPolicyCallbacksOwnedOutcomeID(t *testing.T) {
+	callbacks := &malformedPolicyCallbacks{outcome: TerminalEvidenceOwnedOutcome{
+		Reservation:      make([]byte, 32),
+		ExpectedRevision: 1,
+		Revision:         2,
+	}}
+	guard := guardedRequestPolicyCallbacks{callbacks}
+	if got, err := guard.ObserveTerminal(nil, VerifiedChannel{}, nil); got != nil || !errors.Is(err, ErrCallbackErrorFailed) {
+		t.Errorf("outcome ID 0: got (%v, %v), want (nil, callback failure)", got, err)
+	}
+
+	callbacks.outcome.OutcomeId = 1
+	got, err := guard.ObserveTerminal(nil, VerifiedChannel{}, nil)
+	outcome, ok := got.(TerminalEvidenceOwnedOutcome)
+	if err != nil || !ok || outcome.OutcomeId != 1 {
+		t.Errorf("outcome ID 1: got (%v, %v), want owned outcome with ID 1 and no error", got, err)
 	}
 }

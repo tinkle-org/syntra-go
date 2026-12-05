@@ -212,7 +212,7 @@ func (g guardedRequestPolicyCallbacks) ObserveTerminal(ctx *WorkContext, channel
 			return v, nil
 		}
 	case TerminalEvidenceOwnedOutcome:
-		if len(v.Reservation) == 32 {
+		if len(v.Reservation) == 32 && v.OutcomeId != 0 {
 			return v, nil
 		}
 	}

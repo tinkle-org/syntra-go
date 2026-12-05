@@ -364,6 +364,7 @@ func readFloat64(reader io.Reader) float64 {
 func init() {
 
 	FfiConverterCallbackInterfaceHostCallbacksINSTANCE.register()
+	FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.register()
 	uniffiCheckChecksums()
 }
 
@@ -394,6 +395,15 @@ func uniffiCheckChecksums() {
 		if checksum != 24012 {
 			// If this happens try cleaning and rebuilding your project
 			panic("syntra_ffi: uniffi_syntra_ffi_checksum_func_listen_tcp: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_func_listen_tcp_with_request_policy()
+		})
+		if checksum != 37054 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_func_listen_tcp_with_request_policy: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -558,7 +568,67 @@ func uniffiCheckChecksums() {
 			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_hostcallbacks_handle: UniFFI API checksum mismatch")
 		}
 	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_requestpolicycallbacks_request_cap()
+		})
+		if checksum != 29470 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_requestpolicycallbacks_request_cap: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_requestpolicycallbacks_prepare_terminal()
+		})
+		if checksum != 45315 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_requestpolicycallbacks_prepare_terminal: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_requestpolicycallbacks_observe_terminal()
+		})
+		if checksum != 33066 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_requestpolicycallbacks_observe_terminal: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_requestpolicycallbacks_commit_terminal()
+		})
+		if checksum != 64995 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_requestpolicycallbacks_commit_terminal: UniFFI API checksum mismatch")
+		}
+	}
 }
+
+type FfiConverterUint8 struct{}
+
+var FfiConverterUint8INSTANCE = FfiConverterUint8{}
+
+func (FfiConverterUint8) Lower(value uint8) C.uint8_t {
+	return C.uint8_t(value)
+}
+
+func (FfiConverterUint8) Write(writer io.Writer, value uint8) {
+	writeUint8(writer, value)
+}
+
+func (FfiConverterUint8) Lift(value C.uint8_t) uint8 {
+	return uint8(value)
+}
+
+func (FfiConverterUint8) Read(reader io.Reader) uint8 {
+	return readUint8(reader)
+}
+
+type FfiDestroyerUint8 struct{}
+
+func (FfiDestroyerUint8) Destroy(_ uint8) {}
 
 type FfiConverterUint32 struct{}
 
@@ -1640,6 +1710,157 @@ func (_ FfiDestroyerTcpHostConfig) Destroy(value TcpHostConfig) {
 	value.Destroy()
 }
 
+// Opt-in routes; does not authorize any call. Empty lists disable the hooks.
+type TcpRequestPolicy struct {
+	// Exact outer method names whose opaque payload may select a shorter cap.
+	BudgetMethods []string
+	// Returning only. Ordinary calls still need a matching host method rule.
+	TerminalMethods []TerminalMethod
+}
+
+func (r *TcpRequestPolicy) Destroy() {
+	FfiDestroyerSequenceString{}.Destroy(r.BudgetMethods)
+	FfiDestroyerSequenceTerminalMethod{}.Destroy(r.TerminalMethods)
+}
+
+type FfiConverterTcpRequestPolicy struct{}
+
+var FfiConverterTcpRequestPolicyINSTANCE = FfiConverterTcpRequestPolicy{}
+
+func (c FfiConverterTcpRequestPolicy) Lift(rb RustBufferI) TcpRequestPolicy {
+	return LiftFromRustBuffer[TcpRequestPolicy](c, rb)
+}
+
+func (c FfiConverterTcpRequestPolicy) Read(reader io.Reader) TcpRequestPolicy {
+	return TcpRequestPolicy{
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterSequenceTerminalMethodINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTcpRequestPolicy) Lower(value TcpRequestPolicy) C.RustBuffer {
+	return LowerIntoRustBuffer[TcpRequestPolicy](c, value)
+}
+
+func (c FfiConverterTcpRequestPolicy) LowerExternal(value TcpRequestPolicy) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TcpRequestPolicy](c, value))
+}
+
+func (c FfiConverterTcpRequestPolicy) Write(writer io.Writer, value TcpRequestPolicy) {
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.BudgetMethods)
+	FfiConverterSequenceTerminalMethodINSTANCE.Write(writer, value.TerminalMethods)
+}
+
+type FfiDestroyerTcpRequestPolicy struct{}
+
+func (_ FfiDestroyerTcpRequestPolicy) Destroy(value TcpRequestPolicy) {
+	value.Destroy()
+}
+
+// Private claim issued by Rust, only for the trusted authority callback.
+type TerminalClaim struct {
+	Reservation      []byte
+	ExpectedRevision uint64
+	Principal        string
+	Method           string
+	// Application data from preparation (at most 4096 bytes), never sent to the peer.
+	Operation []byte
+}
+
+func (r *TerminalClaim) Destroy() {
+	FfiDestroyerBytes{}.Destroy(r.Reservation)
+	FfiDestroyerUint64{}.Destroy(r.ExpectedRevision)
+	FfiDestroyerString{}.Destroy(r.Principal)
+	FfiDestroyerString{}.Destroy(r.Method)
+	FfiDestroyerBytes{}.Destroy(r.Operation)
+}
+
+type FfiConverterTerminalClaim struct{}
+
+var FfiConverterTerminalClaimINSTANCE = FfiConverterTerminalClaim{}
+
+func (c FfiConverterTerminalClaim) Lift(rb RustBufferI) TerminalClaim {
+	return LiftFromRustBuffer[TerminalClaim](c, rb)
+}
+
+func (c FfiConverterTerminalClaim) Read(reader io.Reader) TerminalClaim {
+	return TerminalClaim{
+		FfiConverterBytesINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBytesINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTerminalClaim) Lower(value TerminalClaim) C.RustBuffer {
+	return LowerIntoRustBuffer[TerminalClaim](c, value)
+}
+
+func (c FfiConverterTerminalClaim) LowerExternal(value TerminalClaim) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TerminalClaim](c, value))
+}
+
+func (c FfiConverterTerminalClaim) Write(writer io.Writer, value TerminalClaim) {
+	FfiConverterBytesINSTANCE.Write(writer, value.Reservation)
+	FfiConverterUint64INSTANCE.Write(writer, value.ExpectedRevision)
+	FfiConverterStringINSTANCE.Write(writer, value.Principal)
+	FfiConverterStringINSTANCE.Write(writer, value.Method)
+	FfiConverterBytesINSTANCE.Write(writer, value.Operation)
+}
+
+type FfiDestroyerTerminalClaim struct{}
+
+func (_ FfiDestroyerTerminalClaim) Destroy(value TerminalClaim) {
+	value.Destroy()
+}
+
+// Canonical outer method and its predeclared non-sensitive success payloads.
+type TerminalMethod struct {
+	Method string
+	// One to eight entries, selected by one-based durable evidence.
+	Payloads [][]byte
+}
+
+func (r *TerminalMethod) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Method)
+	FfiDestroyerSequenceBytes{}.Destroy(r.Payloads)
+}
+
+type FfiConverterTerminalMethod struct{}
+
+var FfiConverterTerminalMethodINSTANCE = FfiConverterTerminalMethod{}
+
+func (c FfiConverterTerminalMethod) Lift(rb RustBufferI) TerminalMethod {
+	return LiftFromRustBuffer[TerminalMethod](c, rb)
+}
+
+func (c FfiConverterTerminalMethod) Read(reader io.Reader) TerminalMethod {
+	return TerminalMethod{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterSequenceBytesINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTerminalMethod) Lower(value TerminalMethod) C.RustBuffer {
+	return LowerIntoRustBuffer[TerminalMethod](c, value)
+}
+
+func (c FfiConverterTerminalMethod) LowerExternal(value TerminalMethod) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TerminalMethod](c, value))
+}
+
+func (c FfiConverterTerminalMethod) Write(writer io.Writer, value TerminalMethod) {
+	FfiConverterStringINSTANCE.Write(writer, value.Method)
+	FfiConverterSequenceBytesINSTANCE.Write(writer, value.Payloads)
+}
+
+type FfiDestroyerTerminalMethod struct{}
+
+func (_ FfiDestroyerTerminalMethod) Destroy(value TerminalMethod) {
+	value.Destroy()
+}
+
 // The authenticated TCP channel used for admission and current-validity checks.
 type VerifiedChannel struct {
 	Mode          ChannelMode
@@ -1939,6 +2160,218 @@ func (FfiConverterRpcReply) Write(writer io.Writer, value RpcReply) {
 type FfiDestroyerRpcReply struct{}
 
 func (_ FfiDestroyerRpcReply) Destroy(value RpcReply) {
+	value.Destroy()
+}
+
+// Read-only preparation for a terminal-configured outer method.
+type TerminalDecision interface {
+	Destroy()
+}
+
+// This is not a retirement request (for example, a multiplexed application method).
+type TerminalDecisionPassThrough struct {
+}
+
+func (e TerminalDecisionPassThrough) Destroy() {
+}
+
+// Reject this call; the ordinary handler will not run.
+type TerminalDecisionReject struct {
+}
+
+func (e TerminalDecisionReject) Destroy() {
+}
+
+// Bind this authority data to the initiating request. Only commit may mutate.
+type TerminalDecisionRetire struct {
+	ExpectedRevision uint64
+	Operation        []byte
+}
+
+func (e TerminalDecisionRetire) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.ExpectedRevision)
+	FfiDestroyerBytes{}.Destroy(e.Operation)
+}
+
+type FfiConverterTerminalDecision struct{}
+
+var FfiConverterTerminalDecisionINSTANCE = FfiConverterTerminalDecision{}
+
+func (c FfiConverterTerminalDecision) Lift(rb RustBufferI) TerminalDecision {
+	return LiftFromRustBuffer[TerminalDecision](c, rb)
+}
+
+func (c FfiConverterTerminalDecision) Lower(value TerminalDecision) C.RustBuffer {
+	return LowerIntoRustBuffer[TerminalDecision](c, value)
+}
+
+func (c FfiConverterTerminalDecision) LowerExternal(value TerminalDecision) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TerminalDecision](c, value))
+}
+func (FfiConverterTerminalDecision) Read(reader io.Reader) TerminalDecision {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return TerminalDecisionPassThrough{}
+	case 2:
+		return TerminalDecisionReject{}
+	case 3:
+		return TerminalDecisionRetire{
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterBytesINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterTerminalDecision.Read()", id))
+	}
+}
+
+func (FfiConverterTerminalDecision) Write(writer io.Writer, value TerminalDecision) {
+	switch variant_value := value.(type) {
+	case TerminalDecisionPassThrough:
+		writeInt32(writer, 1)
+	case TerminalDecisionReject:
+		writeInt32(writer, 2)
+	case TerminalDecisionRetire:
+		writeInt32(writer, 3)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.ExpectedRevision)
+		FfiConverterBytesINSTANCE.Write(writer, variant_value.Operation)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterTerminalDecision.Write", value))
+	}
+}
+
+type FfiDestroyerTerminalDecision struct{}
+
+func (_ FfiDestroyerTerminalDecision) Destroy(value TerminalDecision) {
+	value.Destroy()
+}
+
+// Fresh authority evidence, read independently of the commit callback's return.
+type TerminalEvidence interface {
+	Destroy()
+}
+type TerminalEvidenceActive struct {
+	Revision uint64
+}
+
+func (e TerminalEvidenceActive) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Revision)
+}
+
+// Exact persisted withdrawal; no reply is permitted yet.
+type TerminalEvidenceOwnedPending struct {
+	Reservation      []byte
+	ExpectedRevision uint64
+	Revision         uint64
+}
+
+func (e TerminalEvidenceOwnedPending) Destroy() {
+	FfiDestroyerBytes{}.Destroy(e.Reservation)
+	FfiDestroyerUint64{}.Destroy(e.ExpectedRevision)
+	FfiDestroyerUint64{}.Destroy(e.Revision)
+}
+
+// Exact persisted withdrawal and outcome; the host selects predeclared bytes.
+type TerminalEvidenceOwnedOutcome struct {
+	Reservation      []byte
+	ExpectedRevision uint64
+	Revision         uint64
+	OutcomeId        uint8
+}
+
+func (e TerminalEvidenceOwnedOutcome) Destroy() {
+	FfiDestroyerBytes{}.Destroy(e.Reservation)
+	FfiDestroyerUint64{}.Destroy(e.ExpectedRevision)
+	FfiDestroyerUint64{}.Destroy(e.Revision)
+	FfiDestroyerUint8{}.Destroy(e.OutcomeId)
+}
+
+type TerminalEvidenceHardDenied struct {
+}
+
+func (e TerminalEvidenceHardDenied) Destroy() {
+}
+
+type TerminalEvidenceUnknown struct {
+}
+
+func (e TerminalEvidenceUnknown) Destroy() {
+}
+
+type FfiConverterTerminalEvidence struct{}
+
+var FfiConverterTerminalEvidenceINSTANCE = FfiConverterTerminalEvidence{}
+
+func (c FfiConverterTerminalEvidence) Lift(rb RustBufferI) TerminalEvidence {
+	return LiftFromRustBuffer[TerminalEvidence](c, rb)
+}
+
+func (c FfiConverterTerminalEvidence) Lower(value TerminalEvidence) C.RustBuffer {
+	return LowerIntoRustBuffer[TerminalEvidence](c, value)
+}
+
+func (c FfiConverterTerminalEvidence) LowerExternal(value TerminalEvidence) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TerminalEvidence](c, value))
+}
+func (FfiConverterTerminalEvidence) Read(reader io.Reader) TerminalEvidence {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return TerminalEvidenceActive{
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 2:
+		return TerminalEvidenceOwnedPending{
+			FfiConverterBytesINSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 3:
+		return TerminalEvidenceOwnedOutcome{
+			FfiConverterBytesINSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterUint8INSTANCE.Read(reader),
+		}
+	case 4:
+		return TerminalEvidenceHardDenied{}
+	case 5:
+		return TerminalEvidenceUnknown{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterTerminalEvidence.Read()", id))
+	}
+}
+
+func (FfiConverterTerminalEvidence) Write(writer io.Writer, value TerminalEvidence) {
+	switch variant_value := value.(type) {
+	case TerminalEvidenceActive:
+		writeInt32(writer, 1)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Revision)
+	case TerminalEvidenceOwnedPending:
+		writeInt32(writer, 2)
+		FfiConverterBytesINSTANCE.Write(writer, variant_value.Reservation)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.ExpectedRevision)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Revision)
+	case TerminalEvidenceOwnedOutcome:
+		writeInt32(writer, 3)
+		FfiConverterBytesINSTANCE.Write(writer, variant_value.Reservation)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.ExpectedRevision)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Revision)
+		FfiConverterUint8INSTANCE.Write(writer, variant_value.OutcomeId)
+	case TerminalEvidenceHardDenied:
+		writeInt32(writer, 4)
+	case TerminalEvidenceUnknown:
+		writeInt32(writer, 5)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterTerminalEvidence.Write", value))
+	}
+}
+
+type FfiDestroyerTerminalEvidence struct{}
+
+func (_ FfiDestroyerTerminalEvidence) Destroy(value TerminalEvidence) {
 	value.Destroy()
 }
 
@@ -2611,6 +3044,288 @@ func (c FfiConverterCallbackInterfaceHostCallbacks) register() {
 	C.uniffi_syntra_ffi_fn_init_callback_vtable_hostcallbacks(&UniffiVTableCallbackInterfaceHostCallbacksINSTANCE)
 }
 
+// Trusted, bounded policy callbacks. Honor the context, join delegated work
+// before returning, and never wait on blocking transport APIs from a callback.
+type RequestPolicyCallbacks interface {
+
+	// Pure, prompt classification. None preserves the incoming budget; zero expires.
+	RequestCap(context *WorkContext, peer BoundPeer, method string, payload []byte) (*uint32, error)
+
+	// Validate the opaque request and read the expected active revision. No mutations.
+	PrepareTerminal(context *WorkContext, peer BoundPeer, method string, payload []byte) (TerminalDecision, error)
+
+	// Fresh independent read, including before Ready and while idle. With any
+	// terminal policy this replaces binding_active for every Returning peer on
+	// the listener, even for ordinary traffic. Active must establish enrollment,
+	// scope, expiry and revocation; external or superseding denial is HardDenied.
+	ObserveTerminal(context *WorkContext, channel VerifiedChannel, claim *TerminalClaim) (TerminalEvidence, error)
+
+	// Commit the exact conditional operation and persist private ownership.
+	// Called only after the writer is fenced. An error permits no terminal reply.
+	CommitTerminal(context *WorkContext, channel VerifiedChannel, claim TerminalClaim) error
+}
+
+type FfiConverterCallbackInterfaceRequestPolicyCallbacks struct {
+	handleMap *concurrentHandleMap[RequestPolicyCallbacks]
+}
+
+var FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE = FfiConverterCallbackInterfaceRequestPolicyCallbacks{
+	handleMap: newConcurrentHandleMap[RequestPolicyCallbacks](),
+}
+
+func (c FfiConverterCallbackInterfaceRequestPolicyCallbacks) Lift(handle uint64) RequestPolicyCallbacks {
+	val, ok := c.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+	return val
+}
+
+func (c FfiConverterCallbackInterfaceRequestPolicyCallbacks) Read(reader io.Reader) RequestPolicyCallbacks {
+	return c.Lift(readUint64(reader))
+}
+
+func (c FfiConverterCallbackInterfaceRequestPolicyCallbacks) Lower(value RequestPolicyCallbacks) C.uint64_t {
+	return C.uint64_t(c.handleMap.insert(value))
+}
+
+func (c FfiConverterCallbackInterfaceRequestPolicyCallbacks) Write(writer io.Writer, value RequestPolicyCallbacks) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalCallbackInterfaceRequestPolicyCallbacks(handle uint64) RequestPolicyCallbacks {
+	return FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.Lift(handle)
+}
+
+func LowerToExternalCallbackInterfaceRequestPolicyCallbacks(value RequestPolicyCallbacks) uint64 {
+	return uint64(FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.Lower(value))
+}
+
+type FfiDestroyerCallbackInterfaceRequestPolicyCallbacks struct{}
+
+func (FfiDestroyerCallbackInterfaceRequestPolicyCallbacks) Destroy(value RequestPolicyCallbacks) {}
+
+//export syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod0
+func syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod0(uniffiHandle C.uint64_t, context C.uint64_t, peer C.RustBuffer, method C.RustBuffer, payload C.RustBuffer, uniffiOutReturn *C.RustBuffer, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	res, err :=
+		uniffiObj.RequestCap(
+			FfiConverterWorkContextINSTANCE.Lift(context),
+			FfiConverterBoundPeerINSTANCE.Lift(GoRustBuffer{
+				inner: peer,
+			}),
+			FfiConverterStringINSTANCE.Lift(GoRustBuffer{
+				inner: method,
+			}),
+			FfiConverterBytesINSTANCE.Lift(GoRustBuffer{
+				inner: payload,
+			}),
+		)
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+	*uniffiOutReturn = FfiConverterOptionalUint32INSTANCE.Lower(res)
+}
+
+//export syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod1
+func syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod1(uniffiHandle C.uint64_t, context C.uint64_t, peer C.RustBuffer, method C.RustBuffer, payload C.RustBuffer, uniffiOutReturn *C.RustBuffer, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	res, err :=
+		uniffiObj.PrepareTerminal(
+			FfiConverterWorkContextINSTANCE.Lift(context),
+			FfiConverterBoundPeerINSTANCE.Lift(GoRustBuffer{
+				inner: peer,
+			}),
+			FfiConverterStringINSTANCE.Lift(GoRustBuffer{
+				inner: method,
+			}),
+			FfiConverterBytesINSTANCE.Lift(GoRustBuffer{
+				inner: payload,
+			}),
+		)
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+	*uniffiOutReturn = FfiConverterTerminalDecisionINSTANCE.Lower(res)
+}
+
+//export syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod2
+func syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod2(uniffiHandle C.uint64_t, context C.uint64_t, channel C.RustBuffer, claim C.RustBuffer, uniffiOutReturn *C.RustBuffer, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	res, err :=
+		uniffiObj.ObserveTerminal(
+			FfiConverterWorkContextINSTANCE.Lift(context),
+			FfiConverterVerifiedChannelINSTANCE.Lift(GoRustBuffer{
+				inner: channel,
+			}),
+			FfiConverterOptionalTerminalClaimINSTANCE.Lift(GoRustBuffer{
+				inner: claim,
+			}),
+		)
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+	*uniffiOutReturn = FfiConverterTerminalEvidenceINSTANCE.Lower(res)
+}
+
+//export syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod3
+func syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod3(uniffiHandle C.uint64_t, context C.uint64_t, channel C.RustBuffer, claim C.RustBuffer, uniffiOutReturn *C.void, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	err :=
+		uniffiObj.CommitTerminal(
+			FfiConverterWorkContextINSTANCE.Lift(context),
+			FfiConverterVerifiedChannelINSTANCE.Lift(GoRustBuffer{
+				inner: channel,
+			}),
+			FfiConverterTerminalClaimINSTANCE.Lift(GoRustBuffer{
+				inner: claim,
+			}),
+		)
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+}
+
+var UniffiVTableCallbackInterfaceRequestPolicyCallbacksINSTANCE = C.UniffiVTableCallbackInterfaceRequestPolicyCallbacks{
+	uniffiFree:      (C.UniffiCallbackInterfaceFree)(C.syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksFree),
+	uniffiClone:     (C.UniffiCallbackInterfaceClone)(C.syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksClone),
+	requestCap:      (C.UniffiCallbackInterfaceRequestPolicyCallbacksMethod0)(C.syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod0),
+	prepareTerminal: (C.UniffiCallbackInterfaceRequestPolicyCallbacksMethod1)(C.syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod1),
+	observeTerminal: (C.UniffiCallbackInterfaceRequestPolicyCallbacksMethod2)(C.syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod2),
+	commitTerminal:  (C.UniffiCallbackInterfaceRequestPolicyCallbacksMethod3)(C.syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod3),
+}
+
+//export syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksFree
+func syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksFree(handle C.uint64_t) {
+	FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.handleMap.remove(uint64(handle))
+}
+
+//export syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksClone
+func syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksClone(handle C.uint64_t) C.uint64_t {
+	val, ok := FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.handleMap.tryGet(uint64(handle))
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+	return C.uint64_t(FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.handleMap.insert(val))
+}
+
+func (c FfiConverterCallbackInterfaceRequestPolicyCallbacks) register() {
+	C.uniffi_syntra_ffi_fn_init_callback_vtable_requestpolicycallbacks(&UniffiVTableCallbackInterfaceRequestPolicyCallbacksINSTANCE)
+}
+
+type FfiConverterOptionalUint32 struct{}
+
+var FfiConverterOptionalUint32INSTANCE = FfiConverterOptionalUint32{}
+
+func (c FfiConverterOptionalUint32) Lift(rb RustBufferI) *uint32 {
+	return LiftFromRustBuffer[*uint32](c, rb)
+}
+
+func (_ FfiConverterOptionalUint32) Read(reader io.Reader) *uint32 {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterUint32INSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalUint32) Lower(value *uint32) C.RustBuffer {
+	return LowerIntoRustBuffer[*uint32](c, value)
+}
+
+func (c FfiConverterOptionalUint32) LowerExternal(value *uint32) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*uint32](c, value))
+}
+
+func (_ FfiConverterOptionalUint32) Write(writer io.Writer, value *uint32) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterUint32INSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalUint32 struct{}
+
+func (_ FfiDestroyerOptionalUint32) Destroy(value *uint32) {
+	if value != nil {
+		FfiDestroyerUint32{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalInt32 struct{}
 
 var FfiConverterOptionalInt32INSTANCE = FfiConverterOptionalInt32{}
@@ -2734,6 +3449,47 @@ func (_ FfiDestroyerOptionalBytes) Destroy(value *[]byte) {
 	}
 }
 
+type FfiConverterOptionalTerminalClaim struct{}
+
+var FfiConverterOptionalTerminalClaimINSTANCE = FfiConverterOptionalTerminalClaim{}
+
+func (c FfiConverterOptionalTerminalClaim) Lift(rb RustBufferI) *TerminalClaim {
+	return LiftFromRustBuffer[*TerminalClaim](c, rb)
+}
+
+func (_ FfiConverterOptionalTerminalClaim) Read(reader io.Reader) *TerminalClaim {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterTerminalClaimINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalTerminalClaim) Lower(value *TerminalClaim) C.RustBuffer {
+	return LowerIntoRustBuffer[*TerminalClaim](c, value)
+}
+
+func (c FfiConverterOptionalTerminalClaim) LowerExternal(value *TerminalClaim) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*TerminalClaim](c, value))
+}
+
+func (_ FfiConverterOptionalTerminalClaim) Write(writer io.Writer, value *TerminalClaim) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterTerminalClaimINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalTerminalClaim struct{}
+
+func (_ FfiDestroyerOptionalTerminalClaim) Destroy(value *TerminalClaim) {
+	if value != nil {
+		FfiDestroyerTerminalClaim{}.Destroy(*value)
+	}
+}
+
 type FfiConverterSequenceUint64 struct{}
 
 var FfiConverterSequenceUint64INSTANCE = FfiConverterSequenceUint64{}
@@ -2781,6 +3537,100 @@ func (FfiDestroyerSequenceUint64) Destroy(sequence []uint64) {
 	}
 }
 
+type FfiConverterSequenceString struct{}
+
+var FfiConverterSequenceStringINSTANCE = FfiConverterSequenceString{}
+
+func (c FfiConverterSequenceString) Lift(rb RustBufferI) []string {
+	return LiftFromRustBuffer[[]string](c, rb)
+}
+
+func (c FfiConverterSequenceString) Read(reader io.Reader) []string {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]string, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterStringINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceString) Lower(value []string) C.RustBuffer {
+	return LowerIntoRustBuffer[[]string](c, value)
+}
+
+func (c FfiConverterSequenceString) LowerExternal(value []string) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]string](c, value))
+}
+
+func (c FfiConverterSequenceString) Write(writer io.Writer, value []string) {
+	if len(value) > math.MaxInt32 {
+		panic("[]string is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterStringINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceString struct{}
+
+func (FfiDestroyerSequenceString) Destroy(sequence []string) {
+	for _, value := range sequence {
+		FfiDestroyerString{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceBytes struct{}
+
+var FfiConverterSequenceBytesINSTANCE = FfiConverterSequenceBytes{}
+
+func (c FfiConverterSequenceBytes) Lift(rb RustBufferI) [][]byte {
+	return LiftFromRustBuffer[[][]byte](c, rb)
+}
+
+func (c FfiConverterSequenceBytes) Read(reader io.Reader) [][]byte {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([][]byte, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterBytesINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceBytes) Lower(value [][]byte) C.RustBuffer {
+	return LowerIntoRustBuffer[[][]byte](c, value)
+}
+
+func (c FfiConverterSequenceBytes) LowerExternal(value [][]byte) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[][]byte](c, value))
+}
+
+func (c FfiConverterSequenceBytes) Write(writer io.Writer, value [][]byte) {
+	if len(value) > math.MaxInt32 {
+		panic("[][]byte is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterBytesINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceBytes struct{}
+
+func (FfiDestroyerSequenceBytes) Destroy(sequence [][]byte) {
+	for _, value := range sequence {
+		FfiDestroyerBytes{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceMethodRule struct{}
 
 var FfiConverterSequenceMethodRuleINSTANCE = FfiConverterSequenceMethodRule{}
@@ -2825,6 +3675,53 @@ type FfiDestroyerSequenceMethodRule struct{}
 func (FfiDestroyerSequenceMethodRule) Destroy(sequence []MethodRule) {
 	for _, value := range sequence {
 		FfiDestroyerMethodRule{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceTerminalMethod struct{}
+
+var FfiConverterSequenceTerminalMethodINSTANCE = FfiConverterSequenceTerminalMethod{}
+
+func (c FfiConverterSequenceTerminalMethod) Lift(rb RustBufferI) []TerminalMethod {
+	return LiftFromRustBuffer[[]TerminalMethod](c, rb)
+}
+
+func (c FfiConverterSequenceTerminalMethod) Read(reader io.Reader) []TerminalMethod {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]TerminalMethod, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterTerminalMethodINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceTerminalMethod) Lower(value []TerminalMethod) C.RustBuffer {
+	return LowerIntoRustBuffer[[]TerminalMethod](c, value)
+}
+
+func (c FfiConverterSequenceTerminalMethod) LowerExternal(value []TerminalMethod) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]TerminalMethod](c, value))
+}
+
+func (c FfiConverterSequenceTerminalMethod) Write(writer io.Writer, value []TerminalMethod) {
+	if len(value) > math.MaxInt32 {
+		panic("[]TerminalMethod is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterTerminalMethodINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceTerminalMethod struct{}
+
+func (FfiDestroyerSequenceTerminalMethod) Destroy(sequence []TerminalMethod) {
+	for _, value := range sequence {
+		FfiDestroyerTerminalMethod{}.Destroy(value)
 	}
 }
 
@@ -2892,6 +3789,19 @@ func connectTcp(config TcpClientConfig, cancel *Cancellation) (*TcpClient, error
 func listenTcp(config TcpHostConfig, callbacks HostCallbacks) (*TcpHost, error) {
 	_uniffiRV, _uniffiErr := rustCallWithError[*TransportError](FfiConverterTransportError{}, func(_uniffiStatus *C.RustCallStatus) C.uint64_t {
 		return C.uniffi_syntra_ffi_fn_func_listen_tcp(FfiConverterTcpHostConfigINSTANCE.Lower(config), FfiConverterCallbackInterfaceHostCallbacksINSTANCE.Lower(callbacks), _uniffiStatus)
+	})
+	if _uniffiErr != nil {
+		var _uniffiDefaultValue *TcpHost
+		return _uniffiDefaultValue, _uniffiErr
+	} else {
+		return FfiConverterTcpHostINSTANCE.Lift(_uniffiRV), nil
+	}
+}
+
+// Bind with opt-in bounded request classification and terminal ordering.
+func listenTcpWithRequestPolicy(config TcpHostConfig, callbacks HostCallbacks, policy TcpRequestPolicy, policyCallbacks RequestPolicyCallbacks) (*TcpHost, error) {
+	_uniffiRV, _uniffiErr := rustCallWithError[*TransportError](FfiConverterTransportError{}, func(_uniffiStatus *C.RustCallStatus) C.uint64_t {
+		return C.uniffi_syntra_ffi_fn_func_listen_tcp_with_request_policy(FfiConverterTcpHostConfigINSTANCE.Lower(config), FfiConverterCallbackInterfaceHostCallbacksINSTANCE.Lower(callbacks), FfiConverterTcpRequestPolicyINSTANCE.Lower(policy), FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.Lower(policyCallbacks), _uniffiStatus)
 	})
 	if _uniffiErr != nil {
 		var _uniffiDefaultValue *TcpHost

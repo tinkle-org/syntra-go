@@ -19,14 +19,15 @@ or resource controls.
 - Grant only the exact principal, channel mode, and method combinations needed
   in `TcpHostConfig.MethodRules`. An empty table or no match denies. The runtime
   checks the immutable table locally while holding its lifecycle read lock; it
-  does not call Go or a remote authority for this decision.
-- Keep `BindingActive` current for Returning peers, including while idle. It
-  checks channel binding validity, not fresh per-request authorization. Do not
-  substitute a broad rule for a live check. If needed, check application policy
-  in `Handle` before performing effects; this happens after runtime admission
-  and cannot reproduce pre-dispatch withdrawal. `TcpHost.Disconnect` fences the
-  affected connection, but removing a stale static grant requires recreating the
-  listener with updated rules.
+  does not call Go or a remote authority for this decision, even when request
+  policy hooks are enabled.
+- Keep Returning binding validity checks current, including while idle. Use
+  `BindingActive` unless terminal methods are configured (see below). Binding
+  validity is not live per-request authorization. If needed, check application
+  policy in `Handle` before effects; this runs after runtime admission and
+  cannot reproduce pre-dispatch withdrawal. `TcpHost.Disconnect` fences the
+  affected connection, but removing a stale static grant requires recreating
+  the listener with updated rules.
 - Callbacks can run concurrently. Where supplied, check `WorkContext` for
   cancellation and remaining time. Bound all work, including callbacks without
   a context, and join any workers before returning. Do not wait on blocking
@@ -38,6 +39,35 @@ Do not log keys, credentials, raw payloads, or private callback errors. RPC erro
 text must be safe to send to a peer. Do not assume complete erasure of secrets
 across Go, cgo, and Rust. See [README.md](README.md) for production-use conditions
 and current limits. CI is not a security audit.
+
+## Request policy callbacks
+
+Use the public `ListenTcpWithRequestPolicy` constructor. Application callbacks
+remain trusted code and must enforce their own deadlines cooperatively.
+All four request policy callbacks receive a `WorkContext`; check
+`IsCancelled()` and `RemainingMillis()` before work and honor them throughout.
+
+- Keep `RequestCap` read-only and local. Do not wait on network or storage.
+  A cap limits elapsed request time, not permissions; a `Call` timeout or a
+  callback-local timer does not replace the complete-frame cap.
+- Keep `PrepareTerminal` read-only. Validate the request and read the expected
+  active revision. Of the policy callbacks, only `CommitTerminal` may mutate.
+  Apply the exact claim conditionally at that revision after Rust fences the
+  writer. Record the withdrawal and its reservation together, and persist the
+  outcome with the effect. Keep the claim and its operation data private.
+- With terminal methods configured, `ObserveTerminal` is the binding validity
+  check for every Returning peer, including peers that only make ordinary
+  calls. `TerminalEvidenceActive` must establish enrollment, scope, expiry, and
+  revocation status. Report external or superseding denial as
+  `TerminalEvidenceHardDenied`. Return owned evidence only from a fresh,
+  independent read that matches the exact claim; do not infer success from the
+  commit callback's return.
+- A terminal receipt is eligible only for the initiating Returning request.
+  Pending, unknown, or mismatched evidence cannot authorize a receipt. An error
+  from `CommitTerminal` does not authorize one either. Even a complete local
+  write does not prove peer receipt, and a missing receipt does not prove the
+  mutation failed. Reconcile durable state before retrying; there is no
+  automatic replay.
 
 ## Private vulnerability reports
 

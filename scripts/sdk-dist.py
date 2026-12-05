@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 import zipfile
 
 from sdk_inputs import BINDINGS, LICENSE_FILES, LINKER, LINUX, PIN, REQUIRED_SOURCE, ROOT, digest, regular, rust_pin, source_hashes
@@ -20,7 +21,11 @@ VERSION = "v1.0.0-sdk-ci"
 MIN_GO = "go1.23.12"
 GATES = ["cgo", "race", "cgocheck2", "module-zip offline", "vendor offline"]
 SDK_TESTS = {"TestSDKDualModeLoopback", "TestSDKDefaultDenyDoesNotDispatch",
-             "TestSDKHandlerPanicAndNilReply", "TestSDKLateHandlerDeadlineAndRetainedClose"}
+             "TestSDKHandlerPanicAndNilReply", "TestSDKLateHandlerDeadlineAndRetainedClose",
+             "TestSDKGuardedRequestPolicyCallbacks"}
+CONSUMER_DIR = "./scripts/sdk-consumer"
+CONSUMER_MODULE = "github.com/tinkle-org/syntra-go"  # Imported by the fixture as-is.
+CONSUMER_TESTS = {"TestTCPRequestTimingAndTerminalReceipt"}
 
 
 def check_archives(inputs, source, commit, *, release=False, local=False):
@@ -164,6 +169,8 @@ def make_proxy(source, work, artifacts, date, version=VERSION):
     """Write the Go proxy files and assert the ZIP kept the native package files."""
     env = {**os.environ, "GOENV": "off", "GOFLAGS": "", "GOTOOLCHAIN": "local", "GOWORK": "off"}
     module = json.loads(subprocess.check_output(["go", "mod", "edit", "-json"], cwd=source, env=env))["Module"]["Path"]
+    if module != CONSUMER_MODULE:
+        raise SystemExit(f"Consumer fixture imports {CONSUMER_MODULE}; refusing candidate module {module}")
     proxy = work / "proxy"
     entry = proxy / module / "@v"
     entry.mkdir(parents=True)
@@ -233,8 +240,17 @@ def verify_public(version):
         print(f"Verified {module}@{version} at {commit}: {info['Sum']} {info['GoModSum']}")
 
 
-def consumer(work, proxy, module, archive_zip, archive, go):
-    """Download via the file proxy and link both from the module cache and vendor."""
+def require_test_passes(result, expected):
+    """Fail if a required test was absent or skipped even if go test succeeded."""
+    print(result.stdout, end="", flush=True)
+    result.check_returncode()
+    passed = {event.get("Test") for event in map(json.loads, result.stdout.splitlines()) if event["Action"] == "pass"}
+    if missing := expected - passed:
+        raise SystemExit(f"Expected tests did not pass: {', '.join(sorted(missing))}")
+
+
+def consumer(source, work, proxy, module, archive_zip, archive, go):
+    """Download via the file proxy and exercise the API from the module cache and vendor."""
     # Only Go and the system C toolchain are needed. Drop ambient CGO flags,
     # workspace settings, Rust, and all loader search paths for the proof.
     env = {
@@ -254,25 +270,18 @@ def consumer(work, proxy, module, archive_zip, archive, go):
         return subprocess.run([go, *args], cwd=cwd, env=env, check=True, text=True,
                               stdout=subprocess.PIPE if capture else None).stdout
 
+    def test(mode):
+        print(f"Testing candidate consumer offline with -mod={mode}", flush=True)
+        result = subprocess.run([go, "test", "-json", f"-mod={mode}", "-count=1", "-timeout=30s", "."],
+                                cwd=cwd, env=env, text=True, stdout=subprocess.PIPE)
+        require_test_passes(result, CONSUMER_TESTS)
+
     version = run("version", capture=True).strip()
     arch = archive.stem.rsplit("_", 1)[-1]
     if version != f"go version {MIN_GO} linux/{arch}":
         raise SystemExit(f"Expected minimum consumer {MIN_GO} for linux/{arch}; got {version}")
-    (cwd / "main_test.go").write_text(f'''package consumer
-
-import (
-    "testing"
-
-    syntra "{module}"
-)
-
-// TestNativeCancellation exercises an exported Rust operation without a server.
-func TestNativeCancellation(t *testing.T) {{
-    cancel := syntra.NewCancellation()
-    defer cancel.Destroy()
-    cancel.Cancel()
-}}
-''')
+    fixture = regular(source / CONSUMER_DIR / "request_policy_test.go")
+    shutil.copyfile(fixture, cwd / fixture.name)
     run("mod", "init", "example.test/sdk-consumer")
     run("mod", "edit", f"-require={module}@{VERSION}")
     run("mod", "tidy")
@@ -287,7 +296,7 @@ func TestNativeCancellation(t *testing.T) {{
     pkg = json.loads(run("list", "-mod=readonly", "-json", module, capture=True))
     if not {BINDINGS[0], LINKER} <= set(pkg.get("CgoFiles", [])):
         raise SystemExit("Consumer did not select the native binding")
-    run("test", "-v", "-mod=readonly", "-count=1", ".")
+    test("readonly")
     run("mod", "vendor")
     vendor = cwd / "vendor" / module
     if digest(vendor / archive.name) != digest(archive):
@@ -296,12 +305,20 @@ func TestNativeCancellation(t *testing.T) {{
         if digest(regular(vendor / name)) != digest(regular(Path(info["Dir"]) / name)):
             raise SystemExit(f"Go vendoring changed {name}")
     env.update(GOMODCACHE=str(work / "empty-mod-cache"), GOCACHE=str(work / "vendor-build"))
-    run("test", "-v", "-mod=vendor", "-count=1", ".")
+    test("vendor")
     return version
 
 
 class ArtifactTests(unittest.TestCase):
     """Exercise prep and release checks without a compiler or real archives."""
+
+    def test_candidate_module_must_match_consumer_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            with mock.patch.object(subprocess, "check_output", return_value=b'{"Module":{"Path":"example.test/other"}}'):
+                with self.assertRaisesRegex(SystemExit, "refusing candidate module example[.]test/other"):
+                    make_proxy(work, work, {}, "")
+            self.assertFalse((work / "proxy").exists())
 
     def test_public_zip_comparison_uses_file_contents(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -478,14 +495,10 @@ def main():
         env = {**os.environ, "GOENV": "off", "GOFLAGS": "", "CGO_ENABLED": "1", "GOWORK": "off",
                "GOTOOLCHAIN": "local", "GOOS": host[0], "GOARCH": host[1]}
         for flags, experiment in (([], ""), (["-race"], ""), ([], "cgocheck2")):
-            result = subprocess.run(["go", "test", "-json", "-mod=readonly", "-count=1", *flags, "."],
+            result = subprocess.run(["go", "test", "-json", "-mod=readonly", "-count=1", *flags, ".", CONSUMER_DIR],
                                     cwd=source, env={**env, "GOEXPERIMENT": experiment}, text=True, stdout=subprocess.PIPE)
-            print(result.stdout, end="", flush=True)
-            result.check_returncode()
-            passed = {event.get("Test") for event in map(json.loads, result.stdout.splitlines()) if event["Action"] == "pass"}
-            if missing := SDK_TESTS - passed:
-                raise SystemExit(f"Expected SDK tests did not pass: {', '.join(sorted(missing))}")
-        version = consumer(work, proxy, module, archive_zip, archives[host[1]], go)
+            require_test_passes(result, SDK_TESTS | CONSUMER_TESTS)
+        version = consumer(source, work, proxy, module, archive_zip, archives[host[1]], go)
         report = {"snapshot": "working-tree" if args.working_tree else "release" if args.release else "prep",
                    "tree_commit": None if args.working_tree else head, "source_commit": build_commit,
                    "rust": None if args.working_tree else rust_pin(source),

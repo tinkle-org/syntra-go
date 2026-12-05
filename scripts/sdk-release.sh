@@ -28,6 +28,7 @@ case "$1" in
     git update-ref "$ref" "$candidate"
     git bundle create "$bundle" "$ref" "^$base"
     printf 'commit=%s\n' "$candidate" >> "$GITHUB_OUTPUT"
+    # shellcheck disable=SC2016
     printf 'Candidate `%s` for `%s` from `%s`.\n' "$candidate" "$version" "$base" >> "$GITHUB_STEP_SUMMARY"
     ;;
   import)

@@ -1,0 +1,22 @@
+# Changelog
+
+## [1.0.0-rc.5](https://github.com/tinkle-org/syntra-go/compare/v1.0.0-rc.4...v1.0.0-rc.5) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** The pure-Go API and subpackages are removed. The replacement SDK exposes the Rust-backed TCP API and requires cgo and native static archives.
+
+### Features
+
+* **release:** automate verified Go SDK prereleases ([#37](https://github.com/tinkle-org/syntra-go/issues/37)) ([adf698d](https://github.com/tinkle-org/syntra-go/commit/adf698dcefff519c53b127dbd8b2cef9b8341b87))
+* **sdk:** expose Rust request policy and verify Go releases ([#40](https://github.com/tinkle-org/syntra-go/issues/40)) ([818b45c](https://github.com/tinkle-org/syntra-go/commit/818b45c022c3a5cd2d15c64d43344ddc7df5e4c0))
+* **sdk:** replace the Go runtime with Syntra Rust bindings ([#35](https://github.com/tinkle-org/syntra-go/issues/35)) ([a103bb6](https://github.com/tinkle-org/syntra-go/commit/a103bb670d30ca356c5d18f3eb750c1babc487ec))
+
+
+### Bug Fixes
+
+* **packaging:** include UniFFI MPL-2.0 notices ([#36](https://github.com/tinkle-org/syntra-go/issues/36)) ([f1e7bef](https://github.com/tinkle-org/syntra-go/commit/f1e7bef1417c5ffe104bb5a120ba1918ff7f63ba))
+* **release:** allow solo maintainer approval ([#39](https://github.com/tinkle-org/syntra-go/issues/39)) ([eaef6f6](https://github.com/tinkle-org/syntra-go/commit/eaef6f6e3d1a3e14f3085110fc4a0cc9ccb5d92d))
+* **release:** use publish environment ([#38](https://github.com/tinkle-org/syntra-go/issues/38)) ([130ffad](https://github.com/tinkle-org/syntra-go/commit/130ffad38e08b45c865f3de9bc09403baf811d3e))
+* **release:** use the built-in token for release proposals ([#41](https://github.com/tinkle-org/syntra-go/issues/41)) ([a1688c4](https://github.com/tinkle-org/syntra-go/commit/a1688c4d7cbe1b2cb03068642654c092f2afadf3))

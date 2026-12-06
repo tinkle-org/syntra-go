@@ -47,9 +47,31 @@ jobs:
           cache: false
       - name: Test artifact validation
         if: matrix.arch == 'amd64'
+        run: python3 scripts/sdk-dist.py --self-test
+      - name: Check the Release Please version before merge
+        if: >-
+          matrix.arch == 'amd64' && github.event_name == 'pull_request' && github.base_ref == 'main' &&
+          github.head_ref == 'release-please--branches--main--components--syntra-go' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 scripts/sdk-dist.py --self-test
-          node --test scripts/sdk-release-plan.test.cjs
+          git fetch --depth=1 --no-tags origin "$BASE_SHA"
+          manifest=.release-please-manifest.json
+          previous=$(git show "$BASE_SHA:$manifest" | jq -ers '
+            select(length == 1) | .[0] | select(keys == ["."]) | .["."] | strings |
+            capture("^1\\.0\\.0-rc\\.(?<n>[1-9][0-9]{0,8})\\z").n')
+          case "$previous" in
+            9) next=12 ;;
+            10|11) echo 'The previous Go version is retired.' >&2; exit 1 ;;
+            *) next=$((previous + 1)) ;;
+          esac
+          expected="1.0.0-rc.$next"
+          jq -es --arg expected "$expected" '. == [{".": $expected}]' "$manifest" >/dev/null || {
+            printf 'Release Please must propose Go v%s.\n' "$expected" >&2
+            exit 1
+          }
       - name: Build from pinned Rust release; check binding drift once
         env:
           ARCH: ${{ matrix.arch }}
@@ -132,8 +154,8 @@ jobs:
 
   prepare:
     name: Prepare verified archives (no publication)
-    if: needs.release-plan.outputs.version != '' || inputs.mode == 'prepare'
-    needs: [release-plan, verify]
+    if: needs.release-request.outputs.version != '' || inputs.mode == 'prepare'
+    needs: [release-request, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -193,8 +215,8 @@ jobs:
           test '${{ needs.build.result }}' = success
           test '${{ needs.verify.result }}' = success
 
-  release-plan:
-    name: Read the reviewed Go prerelease
+  release-request:
+    name: Check the merged Release Please PR
     if: >-
       (github.repository == 'tinkle-org/syntra-go' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && inputs.mode != 'ci')
@@ -205,70 +227,195 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      version: ${{ steps.plan.outputs.version }}
-      release_pr: ${{ steps.plan.outputs.release_pr }}
-      release_merge: ${{ steps.plan.outputs.release_merge }}
-      previous_source: ${{ steps.plan.outputs.previous_source }}
+      version: ${{ steps.release.outputs.version }}
+      release_pr: ${{ steps.release.outputs.release_pr }}
+      release_merge: ${{ steps.release.outputs.release_merge }}
+      proposal_ready: ${{ steps.release.outputs.proposal_ready }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Classify this main commit
-        id: plan
+      - name: Read the release version and verify its source
+        id: release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode }}
-          RELEASE_PLEASE_ACTOR: ${{ vars.RELEASE_PLEASE_ACTOR }}
         run: |
           test "$GITHUB_REPOSITORY" = tinkle-org/syntra-go && test "$GITHUB_REF" = refs/heads/main || {
             echo 'Release modes require upstream main.' >&2
             exit 1
           }
           if [[ "$MODE" == prepare ]]; then exit 0; fi
+          fail() { printf '%s\n' "$*" >&2; exit 1; }
+          rc() {
+            jq -ers 'select(length == 1) | .[0] | select(keys == ["."]) | .["."] | strings |
+              capture("^1\\.0\\.0-rc\\.(?<n>[1-9][0-9]{0,8})\\z").n'
+          }
+          next_rc() {
+            if [[ "$1" == 9 ]]; then printf '12\n'; else printf '%s\n' "$(($1 + 1))"; fi
+          }
+          repo="repos/$GITHUB_REPOSITORY"
+          explicit=false
+          if [[ "$MODE" == rehearse || "$MODE" == publish ]]; then explicit=true; fi
+          main=$(gh api "$repo/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main" != "$GITHUB_SHA" ]]; then
+            if $explicit; then fail 'main advanced; start a fresh dispatch on main.'; fi
+            exit 0
+          fi
           git fetch --unshallow --no-tags origin "$GITHUB_SHA"
-          node scripts/sdk-release-plan.cjs plan "$MODE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          manifest=.release-please-manifest.json
+          config=release-please-config.json
+          number=$(rc < "$manifest") || fail 'Expected a root-only v1.0.0-rc.N release manifest.'
+          version="v1.0.0-rc.$number"
+          case "$number" in 10|11) fail "$version is retired; never reuse it." ;; esac
+
+          tag=$(git ls-remote --refs origin "refs/tags/$version")
+          releases=$(gh api --paginate "$repo/releases?per_page=100" |
+            jq -cs --arg tag "$version" '[.[][] | select(.tag_name == $tag)]')
+          source=$GITHUB_SHA
+          pr=
+          if [[ "$releases" != '[]' ]]; then
+            jq -e 'length == 1 and (.[0] | .draft == false and .prerelease == true and
+              (.published_at | type == "string" and length > 0))' <<< "$releases" >/dev/null ||
+              fail "$version is not a published prerelease."
+            tagged_sha=${tag%%$'\t'*}
+            [[ "$tagged_sha" =~ ^[a-f0-9]{40}$ ]] || fail "Missing release tag $version."
+            if [[ "$number" == 4 ]]; then
+              # The bootstrap tag is on main; its manifest was restored later.
+              source=2b0bedde59b088bb6ce8839ccd6a6d4d09f7dc0a
+              [[ "$tagged_sha" == "$source" ]] || fail 'Unexpected bootstrap release commit.'
+            else
+              source=$(gh api "$repo/git/commits/$tagged_sha" | jq -er '
+                select(.parents | length == 1) | .parents[0].sha | select(test("^[a-f0-9]{40}$"))')
+            fi
+            git merge-base --is-ancestor "$source" "$GITHUB_SHA"
+            if $explicit; then fail "$version is already published; do not republish it."; fi
+          elif [[ -n "$tag" ]]; then
+            fail "$version is already tagged. Verify the tag and follow metadata-only recovery."
+          elif [[ "$number" == 4 ]]; then
+            fail 'Cannot find the published bootstrap release v1.0.0-rc.4.'
+          fi
+
+          if [[ "$number" != 4 ]]; then
+            merge=$(git log --first-parent -1 --format=%H "$GITHUB_SHA" -- "$manifest")
+            [[ "$merge" =~ ^[a-f0-9]{40}$ ]] || fail 'Could not locate the release squash commit.'
+            parent=$(git show -s --format=%P "$merge")
+            [[ "$parent" =~ ^[a-f0-9]{40}$ ]] || fail 'Squash merge the release PR.'
+            changes=$(git diff --name-only --no-renames --ignore-submodules=none "$parent" "$merge" | LC_ALL=C sort)
+            [[ "$changes" == "$manifest"$'\n'CHANGELOG.md ]] ||
+              fail 'Squash merge the release PR so it changes only the manifest and changelog.'
+            previous=$(git show "$parent:$manifest" | rc) || fail 'Invalid previous release manifest.'
+            case "$previous" in 10|11) fail 'The previous Go version is retired.' ;; esac
+            expected="v1.0.0-rc.$(next_rc "$previous")"
+            [[ "$version" == "$expected" ]] || fail "Expected $expected, got $version."
+
+            match=$(gh api --paginate "$repo/commits/$merge/pulls" | jq -ces \
+              --arg repo "$GITHUB_REPOSITORY" --arg merge "$merge" '
+              [.[][] | select(.merged_at != null and .merge_commit_sha == $merge and
+                .base.ref == "main" and .base.repo.full_name == $repo and
+                .head.ref == "release-please--branches--main--components--syntra-go" and
+                .head.repo.full_name == $repo and .user.login == "github-actions[bot]" and
+                any(.labels[]; .name == "autorelease: pending" or .name == "autorelease: tagged"))] |
+              select(length == 1) | .[0] |
+              select((.number | type == "number") and (.head.sha | test("^[a-f0-9]{40}$")))') ||
+              fail "No unique merged Release Please bot PR for $version at $merge."
+            pr=$(jq -r '.number' <<< "$match")
+            reviewed=$(jq -r '.head.sha' <<< "$match")
+            gh api "$repo/pulls/$pr/files?per_page=3" | jq -e --arg manifest "$manifest" '
+              (map(.filename) | sort) == [$manifest, "CHANGELOG.md"] and
+              all(.[]; .status == "added" or .status == "modified")' >/dev/null ||
+              fail "Release PR #$pr must change only the manifest and changelog."
+            git merge-base --is-ancestor "$merge" "$source"
+            for file in "$manifest" CHANGELOG.md syntra-rust.json; do
+              blob=$(gh api "$repo/contents/$file?ref=$reviewed" | jq -er 'select(.type == "file") | .sha')
+              [[ "$blob" == "$(git rev-parse "$merge:$file")" ]] ||
+                fail "$file does not match the reviewed release PR #$pr."
+              if [[ "$releases" != '[]' ]] || $explicit; then
+                [[ "$blob" == "$(git rev-parse "$source:$file")" ]] ||
+                  fail "$file at the release source does not match the reviewed squash commit."
+              fi
+            done
+          fi
+
+          if [[ "$releases" == '[]' ]]; then
+            if ! $explicit && [[ "$GITHUB_EVENT_NAME" != push || "$GITHUB_SHA" != "$merge" ]]; then
+              printf '%s is pending; dispatch publish on main to retry.\n' "$version"
+              exit 0
+            fi
+            printf 'version=%s\nrelease_pr=%s\nrelease_merge=%s\n' "$version" "$pr" "$merge" >> "$GITHUB_OUTPUT"
+            printf 'Reviewed Go release: %s (PR #%s at %s).\n\nTested Go source: %s. Rust pin: %s at %s.\n' \
+              "$version" "$pr" "$merge" "$GITHUB_SHA" "$(jq -er '.tag' syntra-rust.json)" \
+              "$(jq -er '.source_commit' syntra-rust.json)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            cutoff=$(jq -r '.["last-release-sha"] // ""' "$config")
+            if [[ "$cutoff" != "$source" && ( "$number" != 4 || -n "$cutoff" ) ]]; then
+              printf 'Release PR paused: set last-release-sha in %s to %s for %s.\n' \
+                "$config" "$source" "$version" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            override=$(jq -r '.packages["."]["release-as"] // .["release-as"] // ""' "$config")
+            next="1.0.0-rc.$(next_rc "$number")"
+            if [[ "$override" != "$next" && ( "$number" == 9 || -n "$override" ) ]]; then
+              printf 'Release PR paused: the next release is v%s; check release-as in %s.\n' \
+                "$next" "$config" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            printf 'proposal_ready=true\nrelease_pr=%s\n' "$pr" >> "$GITHUB_OUTPUT"
+          fi
 
   release-please:
     name: Propose the next Go prerelease (PR only)
-    needs: release-plan
-    if: needs.release-plan.outputs.previous_source != ''
+    needs: release-request
+    if: needs.release-request.outputs.proposal_ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: read
-      pull-requests: read
+      contents: write
+      issues: write
+      pull-requests: write
     concurrency:
       group: sdk-release-pr
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      # Reuse the pinned action's dependency lock. Its wrapper cannot accept a
-      # dynamic changelog boundary, so call only the library's PR entry point.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: googleapis/release-please-action
-          ref: 45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
-          path: release-please-tool
-          persist-credentials: false
-      - name: Install locked Release Please dependencies without credentials
-        run: npm ci --prefix release-please-tool --omit=dev --ignore-scripts --no-audit --no-fund
-      - name: Update the release PR after rechecking main and publication state
+      - name: Reconcile the published release PR and recheck main
+        id: ready
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_PLEASE_ACTOR: ${{ vars.RELEASE_PLEASE_ACTOR }}
-          RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          RELEASE_PR: ${{ needs.release-request.outputs.release_pr }}
         run: |
-          git fetch --unshallow --no-tags origin "$GITHUB_SHA"
-          node scripts/sdk-release-plan.cjs propose ci
+          repo="repos/$GITHUB_REPOSITORY"
+          main_sha=$(gh api "$repo/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo 'main advanced; leaving the release PR to the newer CI run.'
+            exit 0
+          fi
+          if [[ -n "$RELEASE_PR" ]]; then
+            issue="$repo/issues/$RELEASE_PR"
+            pending=$(gh api "$issue" --jq 'any(.labels[]; .name == "autorelease: pending")')
+            if [[ "$pending" == true ]]; then
+              gh api --method POST "$issue/labels" -f 'labels[]=autorelease: tagged' >/dev/null
+              gh api --method DELETE "$issue/labels/autorelease%3A%20pending"
+            fi
+          fi
+          main_sha=$(gh api "$repo/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main_sha" = "$GITHUB_SHA" ]]; then
+            printf 'proposal=true\n' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        if: steps.ready.outputs.proposal == 'true'
+        with:
+          token: ${{ github.token }}
+          target-branch: main
+          skip-github-release: true
 
   assemble:
     name: Assemble an unpublished release commit
-    if: needs.release-plan.outputs.version != ''
-    needs: [release-plan, prepare, ci-success]
+    if: needs.release-request.outputs.version != ''
+    needs: [release-request, prepare, ci-success]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -285,7 +432,7 @@ jobs:
       - name: Add only the verified archives and manifests
         id: candidate
         env:
-          VERSION: ${{ needs.release-plan.outputs.version }}
+          VERSION: ${{ needs.release-request.outputs.version }}
         run: bash scripts/sdk-release.sh assemble "$RUNNER_TEMP/sdk-prepared" "$RUNNER_TEMP/sdk-release.bundle" "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -349,7 +496,7 @@ jobs:
 
   publish:
     name: Publish verified Go prerelease
-    needs: [release-plan, assemble, verify-release]
+    needs: [release-request, assemble, verify-release]
     if: >-
       github.ref == 'refs/heads/main' && github.repository == 'tinkle-org/syntra-go' &&
       (github.event_name == 'push' || inputs.mode == 'publish')
@@ -415,9 +562,9 @@ jobs:
       - name: Create the tag and prerelease without updating main
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.release-plan.outputs.version }}
-          RELEASE_PR: ${{ needs.release-plan.outputs.release_pr }}
-          RELEASE_MERGE: ${{ needs.release-plan.outputs.release_merge }}
+          VERSION: ${{ needs.release-request.outputs.version }}
+          RELEASE_PR: ${{ needs.release-request.outputs.release_pr }}
+          RELEASE_MERGE: ${{ needs.release-request.outputs.release_merge }}
           CANDIDATE: ${{ needs.assemble.outputs.commit }}
         shell: bash
         run: |
@@ -451,7 +598,7 @@ jobs:
 
   verify-public:
     name: Verify the public Go module
-    needs: [release-plan, assemble, publish]
+    needs: [release-request, assemble, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -466,7 +613,7 @@ jobs:
       - name: Check the published prerelease and compare the public module with the verified Git tree
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.release-plan.outputs.version }}
+          VERSION: ${{ needs.release-request.outputs.version }}
           CANDIDATE: ${{ needs.assemble.outputs.commit }}
         shell: bash
         run: |

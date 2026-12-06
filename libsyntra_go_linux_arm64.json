@@ -1,0 +1,30 @@
+{
+  "archive": "libsyntra_go_linux_arm64.a",
+  "bindings": null,
+  "bytes": 30382826,
+  "cc": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "profile": "release",
+  "runner_image": "20261129.199.1",
+  "rust": {
+    "cargo_lock_sha256": "bb312544fdc32a328d5aa2dc153d056750519d7d46db1a928377ce592c0d7395",
+    "source_commit": "14342d50e98ee7f9318b1b6733fcdfcafa36108d",
+    "tag": "syntra-ffi-v1.0.0-rc.11"
+  },
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)",
+  "sha256": "b2bbd07a679bfdfc32a7edfdd879b4978292e30e9e141275ae8bb222b1716c71",
+  "source_commit": "c2d28188ee2dafcdbc87ee4a4513649a54a8ee2d",
+  "source_sha256": {
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "LICENSE-MPL-2.0": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+    "NOTICE.md": "7b61883ab86f3e49c27c205c31e1c13ab692303ab1843f1927d23cc8a0a0bac1",
+    "go.mod": "40e318b7753113de338d78864bdeb5051637f559644399561aea1abe3791ae23",
+    "scripts/sdk-native.py": "b241d57c024d408088c5fc23995766793c29ee6c706dffe05dec87d7ed93c37b",
+    "scripts/sdk_inputs.py": "c96438145d17b73e272b5e2845423b073e16b1f5afb5c9c9ecee4f871fc65783",
+    "syntra-rust.json": "5ea05feb7137f01087eef4e5a7ec293c20f3817fe98fbed94a58b883b77c933d",
+    "syntra_sdk_guard.go": "12f7a573f00d2e61a3a4c6b00bd0caea1f56325f724fb2e3c070fb58ab42702d",
+    "syntra_sdk_link.go": "f0847ef01f6e2577c06b4738fdddb53dc00e0ee6f159e6331800bb662a56fac6",
+    "syntra_uniffi.go": "da03096e8206b73afa3764613a7298ac9761f2894a05ebb84e858d537644bc29",
+    "syntra_uniffi.h": "d43a5fb5e93ddea94c5c5ba7c6ef3bfb9c8b277159992f7b65584f4757a735c6"
+  },
+  "target": "aarch64-unknown-linux-gnu"
+}

@@ -373,6 +373,20 @@ static void call_UniffiForeignFutureCompleteVoid(
 
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_CANCEL_OBSERVER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_CANCEL_OBSERVER_METHOD0
+typedef void (*UniffiCallbackInterfaceCancelObserverMethod0)(uint64_t uniffi_handle, void* uniffi_out_return, RustCallStatus* callStatus );
+
+// Making function static workaround:
+// https://github.com/golang/go/issues/11263
+static void call_UniffiCallbackInterfaceCancelObserverMethod0(
+				UniffiCallbackInterfaceCancelObserverMethod0 cb, uint64_t uniffi_handle, void* uniffi_out_return, RustCallStatus* callStatus )
+{
+	return cb(uniffi_handle, uniffi_out_return, callStatus );
+}
+
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_CALLBACKS_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_CALLBACKS_METHOD0
 typedef void (*UniffiCallbackInterfaceHostCallbacksMethod0)(uint64_t uniffi_handle, uint64_t context, RustBuffer lookup, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
@@ -425,6 +439,62 @@ static void call_UniffiCallbackInterfaceHostCallbacksMethod3(
 				UniffiCallbackInterfaceHostCallbacksMethod3 cb, uint64_t uniffi_handle, uint64_t context, RustBuffer peer, RustBuffer method, RustBuffer payload, RustBuffer* uniffi_out_return, RustCallStatus* callStatus )
 {
 	return cb(uniffi_handle, context, peer, method, payload, uniffi_out_return, callStatus );
+}
+
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS_METHOD0
+typedef void (*UniffiCallbackInterfaceHostPolicyCallbacksMethod0)(uint64_t uniffi_handle, uint64_t context, uint64_t peer, int8_t* uniffi_out_return, RustCallStatus* callStatus );
+
+// Making function static workaround:
+// https://github.com/golang/go/issues/11263
+static void call_UniffiCallbackInterfaceHostPolicyCallbacksMethod0(
+				UniffiCallbackInterfaceHostPolicyCallbacksMethod0 cb, uint64_t uniffi_handle, uint64_t context, uint64_t peer, int8_t* uniffi_out_return, RustCallStatus* callStatus )
+{
+	return cb(uniffi_handle, context, peer, uniffi_out_return, callStatus );
+}
+
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS_METHOD1
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS_METHOD1
+typedef void (*UniffiCallbackInterfaceHostPolicyCallbacksMethod1)(uint64_t uniffi_handle, uint64_t context, uint64_t peer, RustBuffer lookup, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
+
+// Making function static workaround:
+// https://github.com/golang/go/issues/11263
+static void call_UniffiCallbackInterfaceHostPolicyCallbacksMethod1(
+				UniffiCallbackInterfaceHostPolicyCallbacksMethod1 cb, uint64_t uniffi_handle, uint64_t context, uint64_t peer, RustBuffer lookup, RustBuffer* uniffi_out_return, RustCallStatus* callStatus )
+{
+	return cb(uniffi_handle, context, peer, lookup, uniffi_out_return, callStatus );
+}
+
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS_METHOD2
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS_METHOD2
+typedef void (*UniffiCallbackInterfaceHostPolicyCallbacksMethod2)(uint64_t uniffi_handle, uint64_t context, RustBuffer peer, RustBuffer method, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
+
+// Making function static workaround:
+// https://github.com/golang/go/issues/11263
+static void call_UniffiCallbackInterfaceHostPolicyCallbacksMethod2(
+				UniffiCallbackInterfaceHostPolicyCallbacksMethod2 cb, uint64_t uniffi_handle, uint64_t context, RustBuffer peer, RustBuffer method, RustBuffer* uniffi_out_return, RustCallStatus* callStatus )
+{
+	return cb(uniffi_handle, context, peer, method, uniffi_out_return, callStatus );
+}
+
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS_METHOD3
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS_METHOD3
+typedef void (*UniffiCallbackInterfaceHostPolicyCallbacksMethod3)(uint64_t uniffi_handle, uint64_t peer_id, void* uniffi_out_return, RustCallStatus* callStatus );
+
+// Making function static workaround:
+// https://github.com/golang/go/issues/11263
+static void call_UniffiCallbackInterfaceHostPolicyCallbacksMethod3(
+				UniffiCallbackInterfaceHostPolicyCallbacksMethod3 cb, uint64_t uniffi_handle, uint64_t peer_id, void* uniffi_out_return, RustCallStatus* callStatus )
+{
+	return cb(uniffi_handle, peer_id, uniffi_out_return, callStatus );
 }
 
 
@@ -485,6 +555,15 @@ static void call_UniffiCallbackInterfaceRequestPolicyCallbacksMethod3(
 
 
 #endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_CANCEL_OBSERVER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_CANCEL_OBSERVER
+typedef struct UniffiVTableCallbackInterfaceCancelObserver {
+    UniffiCallbackInterfaceFree uniffiFree;
+    UniffiCallbackInterfaceClone uniffiClone;
+    UniffiCallbackInterfaceCancelObserverMethod0 onCancel;
+} UniffiVTableCallbackInterfaceCancelObserver;
+
+#endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_HOST_CALLBACKS
 #define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_HOST_CALLBACKS
 typedef struct UniffiVTableCallbackInterfaceHostCallbacks {
@@ -495,6 +574,18 @@ typedef struct UniffiVTableCallbackInterfaceHostCallbacks {
     UniffiCallbackInterfaceHostCallbacksMethod2 bindingActive;
     UniffiCallbackInterfaceHostCallbacksMethod3 handle;
 } UniffiVTableCallbackInterfaceHostCallbacks;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_HOST_POLICY_CALLBACKS
+typedef struct UniffiVTableCallbackInterfaceHostPolicyCallbacks {
+    UniffiCallbackInterfaceFree uniffiFree;
+    UniffiCallbackInterfaceClone uniffiClone;
+    UniffiCallbackInterfaceHostPolicyCallbacksMethod0 acceptPeer;
+    UniffiCallbackInterfaceHostPolicyCallbacksMethod1 lookupPeerKey;
+    UniffiCallbackInterfaceHostPolicyCallbacksMethod2 authorize;
+    UniffiCallbackInterfaceHostPolicyCallbacksMethod3 onPeerClosed;
+} UniffiVTableCallbackInterfaceHostPolicyCallbacks;
 
 #endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_REQUEST_POLICY_CALLBACKS
@@ -565,6 +656,21 @@ int8_t uniffi_syntra_ffi_fn_method_tcpclient_is_closed(uint64_t ptr, RustCallSta
 RustBuffer uniffi_syntra_ffi_fn_method_tcpclient_next_notification(uint64_t ptr, uint32_t timeout_ms, uint64_t cancel, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_CLONE_CANCELREGISTRATION
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_CLONE_CANCELREGISTRATION
+uint64_t uniffi_syntra_ffi_fn_clone_cancelregistration(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FREE_CANCELREGISTRATION
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FREE_CANCELREGISTRATION
+void uniffi_syntra_ffi_fn_free_cancelregistration(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_CANCELREGISTRATION_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_CANCELREGISTRATION_CANCEL
+void uniffi_syntra_ffi_fn_method_cancelregistration_cancel(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_CLONE_TCPHOST
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_CLONE_TCPHOST
 uint64_t uniffi_syntra_ffi_fn_clone_tcphost(uint64_t handle, RustCallStatus *out_status
@@ -600,6 +706,41 @@ void uniffi_syntra_ffi_fn_method_tcphost_notify(uint64_t ptr, uint64_t peer_id, 
 RustBuffer uniffi_syntra_ffi_fn_method_tcphost_peer_ids(uint64_t ptr, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPHOST_TRY_NOTIFY
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPHOST_TRY_NOTIFY
+void uniffi_syntra_ffi_fn_method_tcphost_try_notify(uint64_t ptr, uint64_t peer_id, RustBuffer payload, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_CLONE_TCPPEER
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_CLONE_TCPPEER
+uint64_t uniffi_syntra_ffi_fn_clone_tcppeer(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FREE_TCPPEER
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FREE_TCPPEER
+void uniffi_syntra_ffi_fn_free_tcppeer(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPPEER_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPPEER_CANCEL
+void uniffi_syntra_ffi_fn_method_tcppeer_cancel(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPPEER_PEER_ID
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPPEER_PEER_ID
+uint64_t uniffi_syntra_ffi_fn_method_tcppeer_peer_id(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPPEER_REMOTE_ADDRESS
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPPEER_REMOTE_ADDRESS
+RustBuffer uniffi_syntra_ffi_fn_method_tcppeer_remote_address(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPPEER_WAIT_CLOSED
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_TCPPEER_WAIT_CLOSED
+void uniffi_syntra_ffi_fn_method_tcppeer_wait_closed(uint64_t ptr, uint32_t timeout_ms, RustCallStatus *out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_CLONE_WORKCONTEXT
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_CLONE_WORKCONTEXT
 uint64_t uniffi_syntra_ffi_fn_clone_workcontext(uint64_t handle, RustCallStatus *out_status
@@ -615,14 +756,29 @@ void uniffi_syntra_ffi_fn_free_workcontext(uint64_t handle, RustCallStatus *out_
 int8_t uniffi_syntra_ffi_fn_method_workcontext_is_cancelled(uint64_t ptr, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_WORKCONTEXT_OBSERVE_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_WORKCONTEXT_OBSERVE_CANCEL
+RustBuffer uniffi_syntra_ffi_fn_method_workcontext_observe_cancel(uint64_t ptr, uint64_t observer, RustCallStatus *out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_WORKCONTEXT_REMAINING_MILLIS
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_METHOD_WORKCONTEXT_REMAINING_MILLIS
 uint64_t uniffi_syntra_ffi_fn_method_workcontext_remaining_millis(uint64_t ptr, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_INIT_CALLBACK_VTABLE_CANCELOBSERVER
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_INIT_CALLBACK_VTABLE_CANCELOBSERVER
+void uniffi_syntra_ffi_fn_init_callback_vtable_cancelobserver(UniffiVTableCallbackInterfaceCancelObserver* vtable
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_INIT_CALLBACK_VTABLE_HOSTCALLBACKS
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_INIT_CALLBACK_VTABLE_HOSTCALLBACKS
 void uniffi_syntra_ffi_fn_init_callback_vtable_hostcallbacks(UniffiVTableCallbackInterfaceHostCallbacks* vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_INIT_CALLBACK_VTABLE_HOSTPOLICYCALLBACKS
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_INIT_CALLBACK_VTABLE_HOSTPOLICYCALLBACKS
+void uniffi_syntra_ffi_fn_init_callback_vtable_hostpolicycallbacks(UniffiVTableCallbackInterfaceHostPolicyCallbacks* vtable
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_INIT_CALLBACK_VTABLE_REQUESTPOLICYCALLBACKS
@@ -638,6 +794,11 @@ uint64_t uniffi_syntra_ffi_fn_func_connect_tcp(RustBuffer config, uint64_t cance
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FUNC_LISTEN_TCP
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FUNC_LISTEN_TCP
 uint64_t uniffi_syntra_ffi_fn_func_listen_tcp(RustBuffer config, uint64_t callbacks, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FUNC_LISTEN_TCP_WITH_HOST_POLICY
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FUNC_LISTEN_TCP_WITH_HOST_POLICY
+uint64_t uniffi_syntra_ffi_fn_func_listen_tcp_with_host_policy(RustBuffer config, RustBuffer limits, uint64_t callbacks, RustBuffer policy, uint64_t policy_callbacks, uint64_t host_policy, RustCallStatus *out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_FN_FUNC_LISTEN_TCP_WITH_REQUEST_POLICY
@@ -917,6 +1078,12 @@ uint16_t uniffi_syntra_ffi_checksum_func_listen_tcp(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_FUNC_LISTEN_TCP_WITH_HOST_POLICY
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_FUNC_LISTEN_TCP_WITH_HOST_POLICY
+uint16_t uniffi_syntra_ffi_checksum_func_listen_tcp_with_host_policy(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_FUNC_LISTEN_TCP_WITH_REQUEST_POLICY
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_FUNC_LISTEN_TCP_WITH_REQUEST_POLICY
 uint16_t uniffi_syntra_ffi_checksum_func_listen_tcp_with_request_policy(void
@@ -959,6 +1126,12 @@ uint16_t uniffi_syntra_ffi_checksum_method_tcpclient_next_notification(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_CANCELREGISTRATION_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_CANCELREGISTRATION_CANCEL
+uint16_t uniffi_syntra_ffi_checksum_method_cancelregistration_cancel(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPHOST_CLOSE
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPHOST_CLOSE
 uint16_t uniffi_syntra_ffi_checksum_method_tcphost_close(void
@@ -989,9 +1162,45 @@ uint16_t uniffi_syntra_ffi_checksum_method_tcphost_peer_ids(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPHOST_TRY_NOTIFY
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPHOST_TRY_NOTIFY
+uint16_t uniffi_syntra_ffi_checksum_method_tcphost_try_notify(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPPEER_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPPEER_CANCEL
+uint16_t uniffi_syntra_ffi_checksum_method_tcppeer_cancel(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPPEER_PEER_ID
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPPEER_PEER_ID
+uint16_t uniffi_syntra_ffi_checksum_method_tcppeer_peer_id(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPPEER_REMOTE_ADDRESS
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPPEER_REMOTE_ADDRESS
+uint16_t uniffi_syntra_ffi_checksum_method_tcppeer_remote_address(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPPEER_WAIT_CLOSED
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_TCPPEER_WAIT_CLOSED
+uint16_t uniffi_syntra_ffi_checksum_method_tcppeer_wait_closed(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_WORKCONTEXT_IS_CANCELLED
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_WORKCONTEXT_IS_CANCELLED
 uint16_t uniffi_syntra_ffi_checksum_method_workcontext_is_cancelled(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_WORKCONTEXT_OBSERVE_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_WORKCONTEXT_OBSERVE_CANCEL
+uint16_t uniffi_syntra_ffi_checksum_method_workcontext_observe_cancel(void
 
 );
 #endif
@@ -1004,6 +1213,12 @@ uint16_t uniffi_syntra_ffi_checksum_method_workcontext_remaining_millis(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_CONSTRUCTOR_CANCELLATION_NEW
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_CONSTRUCTOR_CANCELLATION_NEW
 uint16_t uniffi_syntra_ffi_checksum_constructor_cancellation_new(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_CANCELOBSERVER_ON_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_CANCELOBSERVER_ON_CANCEL
+uint16_t uniffi_syntra_ffi_checksum_method_cancelobserver_on_cancel(void
 
 );
 #endif
@@ -1028,6 +1243,30 @@ uint16_t uniffi_syntra_ffi_checksum_method_hostcallbacks_binding_active(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTCALLBACKS_HANDLE
 #define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTCALLBACKS_HANDLE
 uint16_t uniffi_syntra_ffi_checksum_method_hostcallbacks_handle(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTPOLICYCALLBACKS_ACCEPT_PEER
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTPOLICYCALLBACKS_ACCEPT_PEER
+uint16_t uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_accept_peer(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTPOLICYCALLBACKS_LOOKUP_PEER_KEY
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTPOLICYCALLBACKS_LOOKUP_PEER_KEY
+uint16_t uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_lookup_peer_key(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTPOLICYCALLBACKS_AUTHORIZE
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTPOLICYCALLBACKS_AUTHORIZE
+uint16_t uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_authorize(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTPOLICYCALLBACKS_ON_PEER_CLOSED
+#define UNIFFI_FFIDEF_UNIFFI_SYNTRA_FFI_CHECKSUM_METHOD_HOSTPOLICYCALLBACKS_ON_PEER_CLOSED
+uint16_t uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_on_peer_closed(void
 
 );
 #endif
@@ -1062,12 +1301,21 @@ uint32_t ffi_syntra_ffi_uniffi_contract_version(void
 );
 #endif
 
+ void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverMethod0(uint64_t uniffi_handle, void* uniffi_out_return, RustCallStatus* callStatus );
+ void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverFree(uint64_t handle);
+uint64_t syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverClone(uint64_t handle);
  void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksMethod0(uint64_t uniffi_handle, uint64_t context, RustBuffer lookup, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
  void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksMethod1(uint64_t uniffi_handle, uint64_t context, RustBuffer channel, RustBuffer credential, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
  void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksMethod2(uint64_t uniffi_handle, RustBuffer channel, int8_t* uniffi_out_return, RustCallStatus* callStatus );
  void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksMethod3(uint64_t uniffi_handle, uint64_t context, RustBuffer peer, RustBuffer method, RustBuffer payload, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
  void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksFree(uint64_t handle);
 uint64_t syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksClone(uint64_t handle);
+ void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod0(uint64_t uniffi_handle, uint64_t context, uint64_t peer, int8_t* uniffi_out_return, RustCallStatus* callStatus );
+ void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod1(uint64_t uniffi_handle, uint64_t context, uint64_t peer, RustBuffer lookup, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
+ void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod2(uint64_t uniffi_handle, uint64_t context, RustBuffer peer, RustBuffer method, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
+ void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod3(uint64_t uniffi_handle, uint64_t peer_id, void* uniffi_out_return, RustCallStatus* callStatus );
+ void syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksFree(uint64_t handle);
+uint64_t syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksClone(uint64_t handle);
  void syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod0(uint64_t uniffi_handle, uint64_t context, RustBuffer peer, RustBuffer method, RustBuffer payload, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
  void syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod1(uint64_t uniffi_handle, uint64_t context, RustBuffer peer, RustBuffer method, RustBuffer payload, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
  void syntra_ffi_uniffi_api_request_policy_cgo_dispatchCallbackInterfaceRequestPolicyCallbacksMethod2(uint64_t uniffi_handle, uint64_t context, RustBuffer channel, RustBuffer claim, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );

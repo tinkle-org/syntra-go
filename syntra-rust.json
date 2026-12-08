@@ -1,5 +1,5 @@
 {
-  "tag": "syntra-ffi-v1.0.0-rc.11",
-  "source_commit": "14342d50e98ee7f9318b1b6733fcdfcafa36108d",
-  "cargo_lock_sha256": "bb312544fdc32a328d5aa2dc153d056750519d7d46db1a928377ce592c0d7395"
+  "tag": "syntra-ffi-v1.0.0-rc.12",
+  "source_commit": "b6bde671818785e36518f3998791fe61853ce888",
+  "cargo_lock_sha256": "99c9dd2b701ba57780de1b4b15f6cf9cdd782878172e9c64304d9aa0cad6cc61"
 }

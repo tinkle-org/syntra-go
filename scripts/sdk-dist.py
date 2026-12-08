@@ -22,10 +22,14 @@ MIN_GO = "go1.23.12"
 GATES = ["cgo", "race", "cgocheck2", "module-zip offline", "vendor offline"]
 SDK_TESTS = {"TestSDKDualModeLoopback", "TestSDKDefaultDenyDoesNotDispatch",
              "TestSDKHandlerPanicAndNilReply", "TestSDKLateHandlerDeadlineAndRetainedClose",
-             "TestSDKGuardedRequestPolicyCallbacks"}
+             "TestSDKGuardedRequestPolicyCallbacks", "TestSDKGuardedPrepareTerminalError",
+             "TestSDKGuardedHostPolicyCallbacks", "TestSDKGuardedCancelObserver",
+             "TestSDKHostPolicyLifecycleAndEmptyHello",
+             "TestSDKHostPolicyTryNotifyTerminalErrorAndObserveCancel"}
 CONSUMER_DIR = "./scripts/sdk-consumer"
 CONSUMER_MODULE = "github.com/tinkle-org/syntra-go"  # Imported by the fixture as-is.
-CONSUMER_TESTS = {"TestTCPRequestTimingAndTerminalReceipt"}
+CONSUMER_FIXTURES = ("request_policy_test.go", "host_policy_test.go")
+CONSUMER_TESTS = {"TestTCPRequestTimingAndTerminalReceipt", "TestTCPHostPolicyLifecycleLimitsNotifyAndCancel"}
 
 
 def check_archives(inputs, source, commit, *, release=False, local=False):
@@ -280,8 +284,9 @@ def consumer(source, work, proxy, module, archive_zip, archive, go):
     arch = archive.stem.rsplit("_", 1)[-1]
     if version != f"go version {MIN_GO} linux/{arch}":
         raise SystemExit(f"Expected minimum consumer {MIN_GO} for linux/{arch}; got {version}")
-    fixture = regular(source / CONSUMER_DIR / "request_policy_test.go")
-    shutil.copyfile(fixture, cwd / fixture.name)
+    for name in CONSUMER_FIXTURES:
+        fixture = regular(source / CONSUMER_DIR / name)
+        shutil.copyfile(fixture, cwd / fixture.name)
     run("mod", "init", "example.test/sdk-consumer")
     run("mod", "edit", f"-require={module}@{VERSION}")
     run("mod", "tidy")

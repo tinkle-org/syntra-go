@@ -32,6 +32,30 @@ func ListenTcpWithRequestPolicy(config TcpHostConfig, callbacks HostCallbacks, p
 	return listenTcpWithRequestPolicy(config, guardedHostCallbacks{callbacks}, policy, guardedRequestPolicyCallbacks{policyCallbacks})
 }
 
+// ListenTcpWithHostPolicy starts a listener with pre-handshake peer control,
+// explicit capacity and timeout limits, and live per-RPC authorization.
+// It ignores TcpHostConfig.MethodRules, keeps request caps and terminal receipts
+// opt-in, and requires all three callback interfaces to be non-nil.
+func ListenTcpWithHostPolicy(config TcpHostConfig, limits TcpHostLimits, callbacks HostCallbacks, policy TcpRequestPolicy, policyCallbacks RequestPolicyCallbacks, hostPolicy HostPolicyCallbacks) (*TcpHost, error) {
+	if nilCallback(callbacks) || nilCallback(policyCallbacks) || nilCallback(hostPolicy) ||
+		!validHostConfig(config) || !validPolicyEncoding(policy) {
+		return nil, NewTransportErrorInvalidArgument()
+	}
+	return listenTcpWithHostPolicy(config, limits, guardedHostCallbacks{callbacks}, policy,
+		guardedRequestPolicyCallbacks{policyCallbacks}, guardedHostPolicyCallbacks{hostPolicy})
+}
+
+// ObserveCancel registers a guarded cancellation observer invoked at most once
+// when the context cancels or expires. It returns nil if the receiver or observer
+// is nil or if the context is already cancelled. Observer errors and panics are
+// contained without propagating across cgo.
+func (ctx *WorkContext) ObserveCancel(observer CancelObserver) **CancelRegistration {
+	if ctx == nil || nilCallback(observer) {
+		return nil
+	}
+	return ctx.observeCancel(guardedCancelObserver{observer: observer})
+}
+
 func validHostConfig(config TcpHostConfig) bool {
 	if !utf8.ValidString(config.Address) || !utf8.ValidString(config.Scope) {
 		return false
@@ -42,12 +66,7 @@ func validHostConfig(config TcpHostConfig) bool {
 		}
 	}
 	for _, rule := range config.MethodRules {
-		if !validChannelMode(rule.Mode) || !utf8.ValidString(rule.Principal) || !utf8.ValidString(rule.Method) {
-			return false
-		}
-		switch rule.Admission {
-		case AdmissionAllow, AdmissionDeny, AdmissionWithdraw:
-		default:
+		if !validChannelMode(rule.Mode) || !utf8.ValidString(rule.Principal) || !utf8.ValidString(rule.Method) || !validAdmission(rule.Admission) {
 			return false
 		}
 	}
@@ -91,6 +110,16 @@ func ConnectTcp(config TcpClientConfig, cancel *Cancellation) (*TcpClient, error
 // validChannelMode checks the full Go value before UniFFI narrows it to int32.
 func validChannelMode(mode ChannelMode) bool {
 	return mode == ChannelModeBootstrap || mode == ChannelModeReturning
+}
+
+// validAdmission checks the full Go value before UniFFI narrows it to int32.
+func validAdmission(admission Admission) bool {
+	switch admission {
+	case AdmissionAllow, AdmissionDeny, AdmissionWithdraw:
+		return true
+	default:
+		return false
+	}
 }
 
 // nilCallback also rejects typed nil implementations hidden in an interface.
@@ -189,6 +218,10 @@ func (g guardedRequestPolicyCallbacks) PrepareTerminal(ctx *WorkContext, peer Bo
 	switch v := decision.(type) {
 	case TerminalDecisionPassThrough, TerminalDecisionReject:
 		return v, nil
+	case TerminalDecisionError:
+		if len(v.Message) <= math.MaxInt32-12 && utf8.ValidString(v.Message) { // tag, code and length prefix
+			return v, nil
+		}
 	case TerminalDecisionRetire:
 		if len(v.Operation) <= 4096 {
 			return v, nil
@@ -222,6 +255,51 @@ func (g guardedRequestPolicyCallbacks) ObserveTerminal(ctx *WorkContext, channel
 func (g guardedRequestPolicyCallbacks) CommitTerminal(ctx *WorkContext, channel VerifiedChannel, claim TerminalClaim) error {
 	_, err := callHostCallback(func() (struct{}, error) {
 		return struct{}{}, g.callbacks.CommitTerminal(ctx, channel, claim)
+	})
+	return err
+}
+
+type guardedHostPolicyCallbacks struct {
+	callbacks HostPolicyCallbacks
+}
+
+func (g guardedHostPolicyCallbacks) AcceptPeer(ctx *WorkContext, peer *TcpPeer) (bool, error) {
+	return callHostCallback(func() (bool, error) { return g.callbacks.AcceptPeer(ctx, peer) })
+}
+
+func (g guardedHostPolicyCallbacks) LookupPeerKey(ctx *WorkContext, peer *TcpPeer, lookup KeyLookup) (*[]byte, error) {
+	key, err := callHostCallback(func() (*[]byte, error) { return g.callbacks.LookupPeerKey(ctx, peer, lookup) })
+	if key != nil && len(*key) > math.MaxInt32-5 { // option tag and length prefix
+		return nil, NewCallbackErrorFailed()
+	}
+	return key, err
+}
+
+func (g guardedHostPolicyCallbacks) Authorize(ctx *WorkContext, peer BoundPeer, method string) (Admission, error) {
+	decision, err := callHostCallback(func() (Admission, error) { return g.callbacks.Authorize(ctx, peer, method) })
+	if err != nil {
+		return AdmissionDeny, err
+	}
+	if !validAdmission(decision) {
+		return AdmissionDeny, NewCallbackErrorFailed()
+	}
+	return decision, nil
+}
+
+func (g guardedHostPolicyCallbacks) OnPeerClosed(peerId uint64) error {
+	_, err := callHostCallback(func() (struct{}, error) {
+		return struct{}{}, g.callbacks.OnPeerClosed(peerId)
+	})
+	return err
+}
+
+type guardedCancelObserver struct {
+	observer CancelObserver
+}
+
+func (g guardedCancelObserver) OnCancel() error {
+	_, err := callHostCallback(func() (struct{}, error) {
+		return struct{}{}, g.observer.OnCancel()
 	})
 	return err
 }

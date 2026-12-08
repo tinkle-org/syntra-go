@@ -15,12 +15,12 @@ Rust source.
 
 Check [Releases](https://github.com/tinkle-org/syntra-go/releases) for a published,
 verified Rust-backed Go prerelease and pin its exact version. Do not use
-`@latest`. The next planned Go prerelease is `v1.0.0-rc.5`, built from Rust
-`syntra-ffi-v1.0.0-rc.11`. Use this pin only after the Go release is published
+`@latest`. The next planned Go prerelease is `v1.0.0-rc.6`, built from Rust
+`syntra-ffi-v1.0.0-rc.12`. Use this pin only after the Go release is published
 and verified:
 
 ```sh
-go get github.com/tinkle-org/syntra-go@v1.0.0-rc.5
+go get github.com/tinkle-org/syntra-go@v1.0.0-rc.6
 ```
 
 Go versions `v1.0.0-rc.10` and `v1.0.0-rc.11` are retired. Their old contents
@@ -57,9 +57,13 @@ the package. macOS arm64 is for local SDK development only; see
   request, or `AdmissionWithdraw` to reject it and withdraw the peer binding.
   Rust checks the table before dispatch under the runtime lifecycle read lock,
   without calling Go or waiting on live remote authorization.
-- `TcpHost.Notify` enqueues to a listener-local peer ID. `TcpClient.NextNotification`
-  reports payloads and cumulative loss for that connection. Use one notification
-  reader per client; enqueue success is not proof of delivery.
+- `TcpHost.Notify` enqueues to a listener-local peer ID. `TcpHost.TryNotify`
+  enqueues synchronously without blocking or entering the async executor,
+  returning `ErrTransportErrorResourceExhausted` when full or momentarily
+  contended and `ErrTransportErrorClosed` once closing or fenced.
+  `TcpClient.NextNotification` reports payloads and cumulative loss for that
+  connection. Use one notification reader per client; enqueue success is not
+  proof of delivery.
 - Use `TcpClient.Close()` or `TcpHost.Close(timeoutMs)` to shut down and join.
   On incomplete shutdown, keep the handle and retry `Close`. `Destroy` releases
   the generated handle once no longer in use; it does not join shutdown.
@@ -94,31 +98,68 @@ host, err := syntra.ListenTcpWithRequestPolicy(config, hostCallbacks,
   only shorten the existing deadline; zero expires the request. Rust waits at
   most 25 ms for the classifier, or until the earlier RPC cutoff. A classifier
   failure or timeout refuses the request without dispatching it.
-- Each `TerminalMethods` entry needs a Returning allow rule and one to eight
+- Each `TerminalMethods` entry needs a Returning allow rule (or live
+  authorization under `ListenTcpWithHostPolicy`) and one to eight
   predeclared, non-sensitive receipt payloads. For admitted Returning requests
-  on these methods, `PrepareTerminal` can pass through to `Handle`, reject, or
-  request retirement at an expected authority revision. Rust reserves the
-  reply and fences the writer before `CommitTerminal` can make the conditional
-  durable change. A fresh `ObserveTerminal` read must return matching durable
-  outcome evidence to select a payload by its one-based outcome ID. If
-  delivered, the receipt is the ordinary `Call` response payload. There is no
-  new wire message.
+  on these methods, `PrepareTerminal` can pass through to `Handle`, reject,
+  return an explicit `TerminalDecisionError` with a registered nonzero Syntra
+  error code, or request retirement at an expected authority revision. Rust
+  reserves the reply and fences the writer before `CommitTerminal` can make
+  the conditional durable change. A fresh `ObserveTerminal` read must return
+  matching durable outcome evidence to select a payload by its one-based
+  outcome ID. If delivered, the receipt is the ordinary `Call` response
+  payload. There is no new wire message.
 - With any terminal method configured, `ObserveTerminal` replaces
   `BindingActive` for **all Returning peers** on that listener, including before
   readiness, while idle, and during ordinary traffic. Bootstrap calls do not
   get terminal receipts.
 
+### Opt in to live host policy
+
+Use the guarded `syntra.ListenTcpWithHostPolicy` constructor to opt in to
+pre-handshake socket admission, explicit capacity and timeout bounds
+(`TcpHostLimits`), live per-RPC authorization, and deterministic peer-closed
+notifications. This listener ignores `TcpHostConfig.MethodRules`; request caps
+and Returning terminal methods remain opt-in through `TcpRequestPolicy`.
+
+- `TcpHostLimits` configures explicit listener bounds (zero uses the default
+  for each field): `MaxCallbacks` (`16..=1024`, default `64`),
+  `MaxConcurrentRpcs` (`16..=1024`, default `32`), `DefaultRpcTimeoutMs` and
+  `MaxRpcTimeoutMs` (`1..=120000`, defaults `30000` and `120000`),
+  `WriterCapacity` (`1..=1024`, default `256`), `AuthorizeTimeoutMs`
+  (`1..=5000`, default `250`), `TerminalReadTimeoutMs` (`100..=1000`, default
+  `250`), and `IdleFreshnessMs` (`TerminalReadTimeoutMs..=30000`, default
+  `TerminalReadTimeoutMs`). `TcpHostConfig.MaxConnections` accepts `1..=100000`.
+- `HostPolicyCallbacks.AcceptPeer` receives a `*TcpPeer` (`PeerId`,
+  `RemoteAddress`, `Cancel`, `WaitClosed`) on an isolated fast pool before the
+  host reads handshake bytes. Returning key lookup uses `LookupPeerKey` with
+  that same `*TcpPeer`. `Admit` receives the explicit encrypted hello
+  credential, including empty bytes; only Bootstrap accepts an explicit
+  `"anonymous"` principal.
+- `HostPolicyCallbacks.Authorize` runs live before request-cap classification
+  or dispatch under `AuthorizeTimeoutMs`. `AdmissionDeny` rejects only the
+  request; `AdmissionWithdraw` also cancels the peer even after a waiter
+  timeout. `OnPeerClosed(peerId)` runs once for every `AcceptPeer`-approved
+  peer after teardown and before `TcpPeer.WaitClosed` or `TcpHost.Close`
+  returns.
+- Inside callbacks that receive a `*WorkContext`, `WorkContext.ObserveCancel`
+  registers a guarded `CancelObserver` invoked at most once on cancellation,
+  commit-gate revocation, or expiry (returning `nil` if already cancelled or if
+  the observer is `nil`). Cancel and destroy the returned `*CancelRegistration`
+  once work finishes.
+
 See [SECURITY.md](SECURITY.md#request-policy-callbacks) for callback obligations
-and the [Rust FFI rc.11 adapter contract](https://github.com/tinkle-org/syntra-rs/blob/syntra-ffi-v1.0.0-rc.11/README.md#optional-uniffi-tcp-adapter)
+and the [Rust FFI rc.12 adapter contract](https://github.com/tinkle-org/syntra-rs/blob/syntra-ffi-v1.0.0-rc.12/README.md#optional-uniffi-tcp-adapter)
 for upstream behavior. See [CONTRIBUTING.md](CONTRIBUTING.md) for regeneration.
 
 ## Scope and limits
 
 This is an independent TCP SDK; this prerelease does not qualify `client-api`
 as a whole. The request cap is a host-side timing limit, and terminal ordering
-applies only to configured Returning retirement calls. Neither hook provides
-live remote authorization before ordinary RPC dispatch. Qualify each application
-flow against the exact behavior it needs.
+applies only to configured Returning retirement calls. `ListenTcp` and
+`ListenTcpWithRequestPolicy` enforce only static `MethodRules`; live per-RPC
+authorization requires opting in to `ListenTcpWithHostPolicy`. Qualify each
+application flow against the exact behavior it needs.
 
 For production, use a verified tagged build on a supported platform with a
 security-patched toolchain. Test the exact version and callbacks under your

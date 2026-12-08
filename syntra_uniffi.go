@@ -363,7 +363,9 @@ func readFloat64(reader io.Reader) float64 {
 
 func init() {
 
+	FfiConverterCallbackInterfaceCancelObserverINSTANCE.register()
 	FfiConverterCallbackInterfaceHostCallbacksINSTANCE.register()
+	FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.register()
 	FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.register()
 	uniffiCheckChecksums()
 }
@@ -395,6 +397,15 @@ func uniffiCheckChecksums() {
 		if checksum != 24012 {
 			// If this happens try cleaning and rebuilding your project
 			panic("syntra_ffi: uniffi_syntra_ffi_checksum_func_listen_tcp: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_func_listen_tcp_with_host_policy()
+		})
+		if checksum != 29286 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_func_listen_tcp_with_host_policy: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -462,6 +473,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_cancelregistration_cancel()
+		})
+		if checksum != 29942 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_cancelregistration_cancel: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_syntra_ffi_checksum_method_tcphost_close()
 		})
 		if checksum != 22254 {
@@ -507,11 +527,65 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_tcphost_try_notify()
+		})
+		if checksum != 51527 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_tcphost_try_notify: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_tcppeer_cancel()
+		})
+		if checksum != 1433 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_tcppeer_cancel: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_tcppeer_peer_id()
+		})
+		if checksum != 35610 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_tcppeer_peer_id: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_tcppeer_remote_address()
+		})
+		if checksum != 61326 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_tcppeer_remote_address: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_tcppeer_wait_closed()
+		})
+		if checksum != 41890 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_tcppeer_wait_closed: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_syntra_ffi_checksum_method_workcontext_is_cancelled()
 		})
 		if checksum != 41121 {
 			// If this happens try cleaning and rebuilding your project
 			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_workcontext_is_cancelled: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_workcontext_observe_cancel()
+		})
+		if checksum != 33170 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_workcontext_observe_cancel: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -534,6 +608,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_cancelobserver_on_cancel()
+		})
+		if checksum != 49458 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_cancelobserver_on_cancel: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_syntra_ffi_checksum_method_hostcallbacks_lookup_key()
 		})
 		if checksum != 13710 {
@@ -545,7 +628,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_syntra_ffi_checksum_method_hostcallbacks_admit()
 		})
-		if checksum != 45508 {
+		if checksum != 19403 {
 			// If this happens try cleaning and rebuilding your project
 			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_hostcallbacks_admit: UniFFI API checksum mismatch")
 		}
@@ -566,6 +649,42 @@ func uniffiCheckChecksums() {
 		if checksum != 14915 {
 			// If this happens try cleaning and rebuilding your project
 			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_hostcallbacks_handle: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_accept_peer()
+		})
+		if checksum != 48569 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_accept_peer: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_lookup_peer_key()
+		})
+		if checksum != 41322 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_lookup_peer_key: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_authorize()
+		})
+		if checksum != 15466 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_authorize: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_on_peer_closed()
+		})
+		if checksum != 32163 {
+			// If this happens try cleaning and rebuilding your project
+			panic("syntra_ffi: uniffi_syntra_ffi_checksum_method_hostpolicycallbacks_on_peer_closed: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -901,6 +1020,83 @@ func (ffiObject *FfiObject) freeRustArcPtr() {
 	})
 }
 
+// Active cancellation subscription; cancel or drop once work finishes to release it.
+type CancelRegistrationInterface interface {
+	// Unregister the observer and stop watching for cancellation.
+	Cancel()
+}
+
+// Active cancellation subscription; cancel or drop once work finishes to release it.
+type CancelRegistration struct {
+	ffiObject FfiObject
+}
+
+// Unregister the observer and stop watching for cancellation.
+func (_self *CancelRegistration) Cancel() {
+	_pointer := _self.ffiObject.incrementPointer("*CancelRegistration")
+	defer _self.ffiObject.decrementPointer()
+	rustCall(func(_uniffiStatus *C.RustCallStatus) bool {
+		C.uniffi_syntra_ffi_fn_method_cancelregistration_cancel(
+			_pointer, _uniffiStatus)
+		return false
+	})
+}
+func (object *CancelRegistration) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterCancelRegistration struct{}
+
+var FfiConverterCancelRegistrationINSTANCE = FfiConverterCancelRegistration{}
+
+func (c FfiConverterCancelRegistration) Lift(handle C.uint64_t) *CancelRegistration {
+	result := &CancelRegistration{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_syntra_ffi_fn_clone_cancelregistration(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_syntra_ffi_fn_free_cancelregistration(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*CancelRegistration).Destroy)
+	return result
+}
+
+func (c FfiConverterCancelRegistration) Read(reader io.Reader) *CancelRegistration {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterCancelRegistration) Lower(value *CancelRegistration) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*CancelRegistration")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterCancelRegistration) Write(writer io.Writer, value *CancelRegistration) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalCancelRegistration(handle uint64) *CancelRegistration {
+	return FfiConverterCancelRegistrationINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalCancelRegistration(value *CancelRegistration) uint64 {
+	return uint64(FfiConverterCancelRegistrationINSTANCE.Lower(value))
+}
+
+type FfiDestroyerCancelRegistration struct{}
+
+func (_ FfiDestroyerCancelRegistration) Destroy(value *CancelRegistration) {
+	value.Destroy()
+}
+
 // Explicit cancellation, usable from another goroutine even before an operation starts.
 // Allocate one per operation unless shared cancellation is intentional.
 type CancellationInterface interface {
@@ -1148,6 +1344,12 @@ type TcpHostInterface interface {
 	Notify(peerId uint64, payload []byte, timeoutMs uint32, cancel *Cancellation) error
 	// Snapshot of ready, live listener-local peer IDs.
 	PeerIds() []uint64
+	// Non-blocking notification enqueue on one live generation. Safe from any
+	// thread without entering the async executor or blocking on internal locks.
+	// Returns ResourceExhausted when the writer queue is full or peer lookup,
+	// connection state, or emission fencing is momentarily contended, and Closed
+	// once closing, fenced, or gone. Success is not proof of peer receipt.
+	TryNotify(peerId uint64, payload []byte) error
 }
 
 // The listener, supervisor and every accepted peer (including incomplete work).
@@ -1215,6 +1417,22 @@ func (_self *TcpHost) PeerIds() []uint64 {
 		}
 	}))
 }
+
+// Non-blocking notification enqueue on one live generation. Safe from any
+// thread without entering the async executor or blocking on internal locks.
+// Returns ResourceExhausted when the writer queue is full or peer lookup,
+// connection state, or emission fencing is momentarily contended, and Closed
+// once closing, fenced, or gone. Success is not proof of peer receipt.
+func (_self *TcpHost) TryNotify(peerId uint64, payload []byte) error {
+	_pointer := _self.ffiObject.incrementPointer("*TcpHost")
+	defer _self.ffiObject.decrementPointer()
+	_, _uniffiErr := rustCallWithError[*TransportError](FfiConverterTransportError{}, func(_uniffiStatus *C.RustCallStatus) bool {
+		C.uniffi_syntra_ffi_fn_method_tcphost_try_notify(
+			_pointer, FfiConverterUint64INSTANCE.Lower(peerId), FfiConverterBytesINSTANCE.Lower(payload), _uniffiStatus)
+		return false
+	})
+	return _uniffiErr.AsError()
+}
 func (object *TcpHost) Destroy() {
 	runtime.SetFinalizer(object, nil)
 	object.ffiObject.destroy()
@@ -1271,11 +1489,134 @@ func (_ FfiDestroyerTcpHost) Destroy(value *TcpHost) {
 	value.Destroy()
 }
 
+// One TCP socket generation, available before Noise and retained after closure.
+type TcpPeerInterface interface {
+	// Abort this exact generation without waiting for its workers.
+	Cancel()
+	// Listener-local generation ID; not proof of identity.
+	PeerId() uint64
+	// Numeric IP and port observed by the accepting TCP socket.
+	RemoteAddress() string
+	// Wait for carrier, runtime, and callback workers without cancelling them.
+	// Only call outside callbacks. A timeout leaves the join available for retry.
+	WaitClosed(timeoutMs uint32) error
+}
+
+// One TCP socket generation, available before Noise and retained after closure.
+type TcpPeer struct {
+	ffiObject FfiObject
+}
+
+// Abort this exact generation without waiting for its workers.
+func (_self *TcpPeer) Cancel() {
+	_pointer := _self.ffiObject.incrementPointer("*TcpPeer")
+	defer _self.ffiObject.decrementPointer()
+	rustCall(func(_uniffiStatus *C.RustCallStatus) bool {
+		C.uniffi_syntra_ffi_fn_method_tcppeer_cancel(
+			_pointer, _uniffiStatus)
+		return false
+	})
+}
+
+// Listener-local generation ID; not proof of identity.
+func (_self *TcpPeer) PeerId() uint64 {
+	_pointer := _self.ffiObject.incrementPointer("*TcpPeer")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterUint64INSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint64_t {
+		return C.uniffi_syntra_ffi_fn_method_tcppeer_peer_id(
+			_pointer, _uniffiStatus)
+	}))
+}
+
+// Numeric IP and port observed by the accepting TCP socket.
+func (_self *TcpPeer) RemoteAddress() string {
+	_pointer := _self.ffiObject.incrementPointer("*TcpPeer")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterStringINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_syntra_ffi_fn_method_tcppeer_remote_address(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// Wait for carrier, runtime, and callback workers without cancelling them.
+// Only call outside callbacks. A timeout leaves the join available for retry.
+func (_self *TcpPeer) WaitClosed(timeoutMs uint32) error {
+	_pointer := _self.ffiObject.incrementPointer("*TcpPeer")
+	defer _self.ffiObject.decrementPointer()
+	_, _uniffiErr := rustCallWithError[*TransportError](FfiConverterTransportError{}, func(_uniffiStatus *C.RustCallStatus) bool {
+		C.uniffi_syntra_ffi_fn_method_tcppeer_wait_closed(
+			_pointer, FfiConverterUint32INSTANCE.Lower(timeoutMs), _uniffiStatus)
+		return false
+	})
+	return _uniffiErr.AsError()
+}
+func (object *TcpPeer) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterTcpPeer struct{}
+
+var FfiConverterTcpPeerINSTANCE = FfiConverterTcpPeer{}
+
+func (c FfiConverterTcpPeer) Lift(handle C.uint64_t) *TcpPeer {
+	result := &TcpPeer{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_syntra_ffi_fn_clone_tcppeer(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_syntra_ffi_fn_free_tcppeer(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*TcpPeer).Destroy)
+	return result
+}
+
+func (c FfiConverterTcpPeer) Read(reader io.Reader) *TcpPeer {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterTcpPeer) Lower(value *TcpPeer) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*TcpPeer")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterTcpPeer) Write(writer io.Writer, value *TcpPeer) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalTcpPeer(handle uint64) *TcpPeer {
+	return FfiConverterTcpPeerINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalTcpPeer(value *TcpPeer) uint64 {
+	return uint64(FfiConverterTcpPeerINSTANCE.Lower(value))
+}
+
+type FfiDestroyerTcpPeer struct{}
+
+func (_ FfiDestroyerTcpPeer) Destroy(value *TcpPeer) {
+	value.Destroy()
+}
+
 // Snapshot-only access to the original upstream request deadline or
 // the host establishment cutoff. Does not own the Rust request or its lease.
 type WorkContextInterface interface {
 	// Includes expiry, peer/host shutdown, and advisory request cancellation.
 	IsCancelled() bool
+	// Register an observer invoked once if this context cancels or expires.
+	// Returns `None` if already cancelled (the observer is not invoked or retained).
+	// Cancel or drop the returned registration once work completes.
+	ObserveCancel(observer CancelObserver) **CancelRegistration
 	// Remaining whole milliseconds (zero when less than 1ms or expired).
 	RemainingMillis() uint64
 }
@@ -1293,6 +1634,20 @@ func (_self *WorkContext) IsCancelled() bool {
 	return FfiConverterBoolINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) C.int8_t {
 		return C.uniffi_syntra_ffi_fn_method_workcontext_is_cancelled(
 			_pointer, _uniffiStatus)
+	}))
+}
+
+// Register an observer invoked once if this context cancels or expires.
+// Returns `None` if already cancelled (the observer is not invoked or retained).
+// Cancel or drop the returned registration once work completes.
+func (_self *WorkContext) observeCancel(observer CancelObserver) **CancelRegistration {
+	_pointer := _self.ffiObject.incrementPointer("*WorkContext")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterOptionalCancelRegistrationINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_syntra_ffi_fn_method_workcontext_observe_cancel(
+				_pointer, FfiConverterCallbackInterfaceCancelObserverINSTANCE.Lower(observer), _uniffiStatus),
+		}
 	}))
 }
 
@@ -1649,7 +2004,8 @@ type TcpHostConfig struct {
 	MaxConnections   uint32
 	// One total budget (milliseconds) from socket acceptance through Ready, at most 5000.
 	AttemptTimeoutMs uint32
-	// Immutable policy: up to 256 exact rules; no match (including an empty table) denies.
+	// Immutable policy for listeners without live host policy: up to 256 exact
+	// rules; no match (including an empty table) denies.
 	MethodRules []MethodRule
 }
 
@@ -1710,11 +2066,89 @@ func (_ FfiDestroyerTcpHostConfig) Destroy(value TcpHostConfig) {
 	value.Destroy()
 }
 
+// Explicit capacity and timeout bounds for a host-policy TCP listener.
+// Zero selects the documented default for each field.
+type TcpHostLimits struct {
+	// Max concurrent foreign admission, authorization, and RPC callbacks (16..=1024; 0 uses 64).
+	MaxCallbacks uint32
+	// Max concurrent RPCs per connection (16..=1024; 0 uses 32).
+	MaxConcurrentRpcs uint32
+	// Default RPC deadline when wire timeout is 0 (1..=120_000 ms; 0 uses 30_000).
+	DefaultRpcTimeoutMs uint32
+	// Maximum RPC deadline clamp (1..=120_000 ms; 0 uses 120_000; must be >= default).
+	MaxRpcTimeoutMs uint32
+	// Outbound frame queue depth per connection (1..=1024; 0 uses 256).
+	WriterCapacity uint32
+	// Per-RPC live authorization wait cap (1..=5000 ms; 0 uses 250).
+	AuthorizeTimeoutMs uint32
+	// Terminal authority observation timeout (100..=1000 ms; 0 uses 250).
+	TerminalReadTimeoutMs uint32
+	// Idle freshness window for Returning checks (terminal_read_timeout_ms..=30_000 ms; 0 uses terminal_read_timeout_ms).
+	IdleFreshnessMs uint32
+}
+
+func (r *TcpHostLimits) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.MaxCallbacks)
+	FfiDestroyerUint32{}.Destroy(r.MaxConcurrentRpcs)
+	FfiDestroyerUint32{}.Destroy(r.DefaultRpcTimeoutMs)
+	FfiDestroyerUint32{}.Destroy(r.MaxRpcTimeoutMs)
+	FfiDestroyerUint32{}.Destroy(r.WriterCapacity)
+	FfiDestroyerUint32{}.Destroy(r.AuthorizeTimeoutMs)
+	FfiDestroyerUint32{}.Destroy(r.TerminalReadTimeoutMs)
+	FfiDestroyerUint32{}.Destroy(r.IdleFreshnessMs)
+}
+
+type FfiConverterTcpHostLimits struct{}
+
+var FfiConverterTcpHostLimitsINSTANCE = FfiConverterTcpHostLimits{}
+
+func (c FfiConverterTcpHostLimits) Lift(rb RustBufferI) TcpHostLimits {
+	return LiftFromRustBuffer[TcpHostLimits](c, rb)
+}
+
+func (c FfiConverterTcpHostLimits) Read(reader io.Reader) TcpHostLimits {
+	return TcpHostLimits{
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTcpHostLimits) Lower(value TcpHostLimits) C.RustBuffer {
+	return LowerIntoRustBuffer[TcpHostLimits](c, value)
+}
+
+func (c FfiConverterTcpHostLimits) LowerExternal(value TcpHostLimits) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TcpHostLimits](c, value))
+}
+
+func (c FfiConverterTcpHostLimits) Write(writer io.Writer, value TcpHostLimits) {
+	FfiConverterUint32INSTANCE.Write(writer, value.MaxCallbacks)
+	FfiConverterUint32INSTANCE.Write(writer, value.MaxConcurrentRpcs)
+	FfiConverterUint32INSTANCE.Write(writer, value.DefaultRpcTimeoutMs)
+	FfiConverterUint32INSTANCE.Write(writer, value.MaxRpcTimeoutMs)
+	FfiConverterUint32INSTANCE.Write(writer, value.WriterCapacity)
+	FfiConverterUint32INSTANCE.Write(writer, value.AuthorizeTimeoutMs)
+	FfiConverterUint32INSTANCE.Write(writer, value.TerminalReadTimeoutMs)
+	FfiConverterUint32INSTANCE.Write(writer, value.IdleFreshnessMs)
+}
+
+type FfiDestroyerTcpHostLimits struct{}
+
+func (_ FfiDestroyerTcpHostLimits) Destroy(value TcpHostLimits) {
+	value.Destroy()
+}
+
 // Opt-in routes; does not authorize any call. Empty lists disable the hooks.
 type TcpRequestPolicy struct {
 	// Exact outer method names whose opaque payload may select a shorter cap.
 	BudgetMethods []string
-	// Returning only. Ordinary calls still need a matching host method rule.
+	// Returning only. Terminal and ordinary calls still need host authorization.
 	TerminalMethods []TerminalMethod
 }
 
@@ -2182,6 +2616,18 @@ type TerminalDecisionReject struct {
 func (e TerminalDecisionReject) Destroy() {
 }
 
+// Reject this call with a registered nonzero Syntra error code; the
+// ordinary handler will not run. Invalid codes fail the RPC as INTERNAL.
+type TerminalDecisionError struct {
+	Code    int32
+	Message string
+}
+
+func (e TerminalDecisionError) Destroy() {
+	FfiDestroyerInt32{}.Destroy(e.Code)
+	FfiDestroyerString{}.Destroy(e.Message)
+}
+
 // Bind this authority data to the initiating request. Only commit may mutate.
 type TerminalDecisionRetire struct {
 	ExpectedRevision uint64
@@ -2216,6 +2662,11 @@ func (FfiConverterTerminalDecision) Read(reader io.Reader) TerminalDecision {
 	case 2:
 		return TerminalDecisionReject{}
 	case 3:
+		return TerminalDecisionError{
+			FfiConverterInt32INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 4:
 		return TerminalDecisionRetire{
 			FfiConverterUint64INSTANCE.Read(reader),
 			FfiConverterBytesINSTANCE.Read(reader),
@@ -2231,8 +2682,12 @@ func (FfiConverterTerminalDecision) Write(writer io.Writer, value TerminalDecisi
 		writeInt32(writer, 1)
 	case TerminalDecisionReject:
 		writeInt32(writer, 2)
-	case TerminalDecisionRetire:
+	case TerminalDecisionError:
 		writeInt32(writer, 3)
+		FfiConverterInt32INSTANCE.Write(writer, variant_value.Code)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Message)
+	case TerminalDecisionRetire:
+		writeInt32(writer, 4)
 		FfiConverterUint64INSTANCE.Write(writer, variant_value.ExpectedRevision)
 		FfiConverterBytesINSTANCE.Write(writer, variant_value.Operation)
 	default:
@@ -2763,6 +3218,154 @@ func (_ FfiDestroyerTransportError) Destroy(value *TransportError) {
 	}
 }
 
+// Event-driven cancellation observer registered on a `WorkContext`.
+type CancelObserver interface {
+
+	// Invoked at most once when the associated `WorkContext` cancels or expires.
+	// Must return promptly without blocking or calling blocking transport methods.
+	OnCancel() error
+}
+
+type FfiConverterCallbackInterfaceCancelObserver struct {
+	handleMap *concurrentHandleMap[CancelObserver]
+}
+
+var FfiConverterCallbackInterfaceCancelObserverINSTANCE = FfiConverterCallbackInterfaceCancelObserver{
+	handleMap: newConcurrentHandleMap[CancelObserver](),
+}
+
+func (c FfiConverterCallbackInterfaceCancelObserver) Lift(handle uint64) CancelObserver {
+	val, ok := c.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+	return val
+}
+
+func (c FfiConverterCallbackInterfaceCancelObserver) Read(reader io.Reader) CancelObserver {
+	return c.Lift(readUint64(reader))
+}
+
+func (c FfiConverterCallbackInterfaceCancelObserver) Lower(value CancelObserver) C.uint64_t {
+	return C.uint64_t(c.handleMap.insert(value))
+}
+
+func (c FfiConverterCallbackInterfaceCancelObserver) Write(writer io.Writer, value CancelObserver) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalCallbackInterfaceCancelObserver(handle uint64) CancelObserver {
+	return FfiConverterCallbackInterfaceCancelObserverINSTANCE.Lift(handle)
+}
+
+func LowerToExternalCallbackInterfaceCancelObserver(value CancelObserver) uint64 {
+	return uint64(FfiConverterCallbackInterfaceCancelObserverINSTANCE.Lower(value))
+}
+
+type FfiDestroyerCallbackInterfaceCancelObserver struct{}
+
+func (FfiDestroyerCallbackInterfaceCancelObserver) Destroy(value CancelObserver) {}
+
+type uniffiCallbackResult C.int8_t
+
+const (
+	uniffiIdxCallbackFree               uniffiCallbackResult = 0
+	uniffiCallbackResultSuccess         uniffiCallbackResult = 0
+	uniffiCallbackResultError           uniffiCallbackResult = 1
+	uniffiCallbackUnexpectedResultError uniffiCallbackResult = 2
+	uniffiCallbackCancelled             uniffiCallbackResult = 3
+)
+
+type concurrentHandleMap[T any] struct {
+	handles       map[uint64]T
+	currentHandle uint64
+	lock          sync.RWMutex
+}
+
+func newConcurrentHandleMap[T any]() *concurrentHandleMap[T] {
+	return &concurrentHandleMap[T]{
+		handles:       map[uint64]T{},
+		currentHandle: 1,
+	}
+}
+
+func (cm *concurrentHandleMap[T]) insert(obj T) uint64 {
+	cm.lock.Lock()
+	defer cm.lock.Unlock()
+
+	handle := cm.currentHandle
+	cm.currentHandle = cm.currentHandle + 2
+	cm.handles[handle] = obj
+	return handle
+}
+
+func (cm *concurrentHandleMap[T]) remove(handle uint64) {
+	cm.lock.Lock()
+	defer cm.lock.Unlock()
+
+	delete(cm.handles, handle)
+}
+
+func (cm *concurrentHandleMap[T]) tryGet(handle uint64) (T, bool) {
+	cm.lock.RLock()
+	defer cm.lock.RUnlock()
+
+	val, ok := cm.handles[handle]
+	return val, ok
+}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverMethod0
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverMethod0(uniffiHandle C.uint64_t, uniffiOutReturn *C.void, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceCancelObserverINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	err :=
+		uniffiObj.OnCancel()
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+}
+
+var UniffiVTableCallbackInterfaceCancelObserverINSTANCE = C.UniffiVTableCallbackInterfaceCancelObserver{
+	uniffiFree:  (C.UniffiCallbackInterfaceFree)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverFree),
+	uniffiClone: (C.UniffiCallbackInterfaceClone)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverClone),
+	onCancel:    (C.UniffiCallbackInterfaceCancelObserverMethod0)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverMethod0),
+}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverFree
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverFree(handle C.uint64_t) {
+	FfiConverterCallbackInterfaceCancelObserverINSTANCE.handleMap.remove(uint64(handle))
+}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverClone
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceCancelObserverClone(handle C.uint64_t) C.uint64_t {
+	val, ok := FfiConverterCallbackInterfaceCancelObserverINSTANCE.handleMap.tryGet(uint64(handle))
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+	return C.uint64_t(FfiConverterCallbackInterfaceCancelObserverINSTANCE.handleMap.insert(val))
+}
+
+func (c FfiConverterCallbackInterfaceCancelObserver) register() {
+	C.uniffi_syntra_ffi_fn_init_callback_vtable_cancelobserver(&UniffiVTableCallbackInterfaceCancelObserverINSTANCE)
+}
+
 // Callbacks can run concurrently on Rust-owned threads. They must return after
 // cancellation, must not let their work outlive the return, and must not wait
 // on blocking transport methods (including from a delegated goroutine).
@@ -2773,7 +3376,8 @@ type HostCallbacks interface {
 	LookupKey(context *WorkContext, lookup KeyLookup) (*[]byte, error)
 
 	// Post-proof only. Verify explicit hello credentials and current principal
-	// binding; return a nonempty principal. Bootstrap is not enrollment proof.
+	// binding; return a nonempty principal. Only live-policy Bootstrap accepts
+	// an explicit `anonymous` return. Bootstrap is not enrollment proof.
 	Admit(context *WorkContext, channel VerifiedChannel, credential []byte) (*string, error)
 
 	// Fresh channel validity for Returning connections, including
@@ -2824,54 +3428,6 @@ func LowerToExternalCallbackInterfaceHostCallbacks(value HostCallbacks) uint64 {
 type FfiDestroyerCallbackInterfaceHostCallbacks struct{}
 
 func (FfiDestroyerCallbackInterfaceHostCallbacks) Destroy(value HostCallbacks) {}
-
-type uniffiCallbackResult C.int8_t
-
-const (
-	uniffiIdxCallbackFree               uniffiCallbackResult = 0
-	uniffiCallbackResultSuccess         uniffiCallbackResult = 0
-	uniffiCallbackResultError           uniffiCallbackResult = 1
-	uniffiCallbackUnexpectedResultError uniffiCallbackResult = 2
-	uniffiCallbackCancelled             uniffiCallbackResult = 3
-)
-
-type concurrentHandleMap[T any] struct {
-	handles       map[uint64]T
-	currentHandle uint64
-	lock          sync.RWMutex
-}
-
-func newConcurrentHandleMap[T any]() *concurrentHandleMap[T] {
-	return &concurrentHandleMap[T]{
-		handles:       map[uint64]T{},
-		currentHandle: 1,
-	}
-}
-
-func (cm *concurrentHandleMap[T]) insert(obj T) uint64 {
-	cm.lock.Lock()
-	defer cm.lock.Unlock()
-
-	handle := cm.currentHandle
-	cm.currentHandle = cm.currentHandle + 2
-	cm.handles[handle] = obj
-	return handle
-}
-
-func (cm *concurrentHandleMap[T]) remove(handle uint64) {
-	cm.lock.Lock()
-	defer cm.lock.Unlock()
-
-	delete(cm.handles, handle)
-}
-
-func (cm *concurrentHandleMap[T]) tryGet(handle uint64) (T, bool) {
-	cm.lock.RLock()
-	defer cm.lock.RUnlock()
-
-	val, ok := cm.handles[handle]
-	return val, ok
-}
 
 //export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksMethod0
 func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksMethod0(uniffiHandle C.uint64_t, context C.uint64_t, lookup C.RustBuffer, uniffiOutReturn *C.RustBuffer, callStatus *C.RustCallStatus) {
@@ -3042,6 +3598,230 @@ func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostCallbacksClone(
 
 func (c FfiConverterCallbackInterfaceHostCallbacks) register() {
 	C.uniffi_syntra_ffi_fn_init_callback_vtable_hostcallbacks(&UniffiVTableCallbackInterfaceHostCallbacksINSTANCE)
+}
+
+// Opt-in TCP admission and live method policy. As with HostCallbacks, work
+// must honor its context and must not wait on blocking transport methods.
+type HostPolicyCallbacks interface {
+
+	// Decide whether to read any handshake bytes from this accepted socket.
+	AcceptPeer(context *WorkContext, peer *TcpPeer) (bool, error)
+
+	// Returning key routing and admission before proof. Neither the peer
+	// address nor these lookup fields authenticate an application principal.
+	LookupPeerKey(context *WorkContext, peer *TcpPeer, lookup KeyLookup) (*[]byte, error)
+
+	// Decide for a bound peer before request classification or dispatch.
+	// Deny rejects just this request; Withdraw also cancels the exact peer,
+	// even if this callback's waiter already timed out.
+	Authorize(context *WorkContext, peer BoundPeer, method string) (Admission, error)
+
+	// Invoked once for each peer where `accept_peer` returned `true`, after
+	// transport, runtime, and peer callback workers have stopped and before
+	// `TcpPeer::wait_closed` or `TcpHost::close` completes. Must not call
+	// blocking transport lifecycle methods (`wait_closed`, `disconnect`, `close`).
+	OnPeerClosed(peerId uint64) error
+}
+
+type FfiConverterCallbackInterfaceHostPolicyCallbacks struct {
+	handleMap *concurrentHandleMap[HostPolicyCallbacks]
+}
+
+var FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE = FfiConverterCallbackInterfaceHostPolicyCallbacks{
+	handleMap: newConcurrentHandleMap[HostPolicyCallbacks](),
+}
+
+func (c FfiConverterCallbackInterfaceHostPolicyCallbacks) Lift(handle uint64) HostPolicyCallbacks {
+	val, ok := c.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+	return val
+}
+
+func (c FfiConverterCallbackInterfaceHostPolicyCallbacks) Read(reader io.Reader) HostPolicyCallbacks {
+	return c.Lift(readUint64(reader))
+}
+
+func (c FfiConverterCallbackInterfaceHostPolicyCallbacks) Lower(value HostPolicyCallbacks) C.uint64_t {
+	return C.uint64_t(c.handleMap.insert(value))
+}
+
+func (c FfiConverterCallbackInterfaceHostPolicyCallbacks) Write(writer io.Writer, value HostPolicyCallbacks) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalCallbackInterfaceHostPolicyCallbacks(handle uint64) HostPolicyCallbacks {
+	return FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.Lift(handle)
+}
+
+func LowerToExternalCallbackInterfaceHostPolicyCallbacks(value HostPolicyCallbacks) uint64 {
+	return uint64(FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.Lower(value))
+}
+
+type FfiDestroyerCallbackInterfaceHostPolicyCallbacks struct{}
+
+func (FfiDestroyerCallbackInterfaceHostPolicyCallbacks) Destroy(value HostPolicyCallbacks) {}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod0
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod0(uniffiHandle C.uint64_t, context C.uint64_t, peer C.uint64_t, uniffiOutReturn *C.int8_t, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	res, err :=
+		uniffiObj.AcceptPeer(
+			FfiConverterWorkContextINSTANCE.Lift(context),
+			FfiConverterTcpPeerINSTANCE.Lift(peer),
+		)
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+	*uniffiOutReturn = FfiConverterBoolINSTANCE.Lower(res)
+}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod1
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod1(uniffiHandle C.uint64_t, context C.uint64_t, peer C.uint64_t, lookup C.RustBuffer, uniffiOutReturn *C.RustBuffer, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	res, err :=
+		uniffiObj.LookupPeerKey(
+			FfiConverterWorkContextINSTANCE.Lift(context),
+			FfiConverterTcpPeerINSTANCE.Lift(peer),
+			FfiConverterKeyLookupINSTANCE.Lift(GoRustBuffer{
+				inner: lookup,
+			}),
+		)
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+	*uniffiOutReturn = FfiConverterOptionalBytesINSTANCE.Lower(res)
+}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod2
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod2(uniffiHandle C.uint64_t, context C.uint64_t, peer C.RustBuffer, method C.RustBuffer, uniffiOutReturn *C.RustBuffer, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	res, err :=
+		uniffiObj.Authorize(
+			FfiConverterWorkContextINSTANCE.Lift(context),
+			FfiConverterBoundPeerINSTANCE.Lift(GoRustBuffer{
+				inner: peer,
+			}),
+			FfiConverterStringINSTANCE.Lift(GoRustBuffer{
+				inner: method,
+			}),
+		)
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+	*uniffiOutReturn = FfiConverterAdmissionINSTANCE.Lower(res)
+}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod3
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod3(uniffiHandle C.uint64_t, peerId C.uint64_t, uniffiOutReturn *C.void, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	err :=
+		uniffiObj.OnPeerClosed(
+			FfiConverterUint64INSTANCE.Lift(peerId),
+		)
+
+	if err != nil {
+		var actualError *CallbackError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterCallbackErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+}
+
+var UniffiVTableCallbackInterfaceHostPolicyCallbacksINSTANCE = C.UniffiVTableCallbackInterfaceHostPolicyCallbacks{
+	uniffiFree:    (C.UniffiCallbackInterfaceFree)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksFree),
+	uniffiClone:   (C.UniffiCallbackInterfaceClone)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksClone),
+	acceptPeer:    (C.UniffiCallbackInterfaceHostPolicyCallbacksMethod0)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod0),
+	lookupPeerKey: (C.UniffiCallbackInterfaceHostPolicyCallbacksMethod1)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod1),
+	authorize:     (C.UniffiCallbackInterfaceHostPolicyCallbacksMethod2)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod2),
+	onPeerClosed:  (C.UniffiCallbackInterfaceHostPolicyCallbacksMethod3)(C.syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksMethod3),
+}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksFree
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksFree(handle C.uint64_t) {
+	FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.handleMap.remove(uint64(handle))
+}
+
+//export syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksClone
+func syntra_ffi_uniffi_api_host_cgo_dispatchCallbackInterfaceHostPolicyCallbacksClone(handle C.uint64_t) C.uint64_t {
+	val, ok := FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.handleMap.tryGet(uint64(handle))
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+	return C.uint64_t(FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.handleMap.insert(val))
+}
+
+func (c FfiConverterCallbackInterfaceHostPolicyCallbacks) register() {
+	C.uniffi_syntra_ffi_fn_init_callback_vtable_hostpolicycallbacks(&UniffiVTableCallbackInterfaceHostPolicyCallbacksINSTANCE)
 }
 
 // Trusted, bounded policy callbacks. Honor the context, join delegated work
@@ -3449,6 +4229,47 @@ func (_ FfiDestroyerOptionalBytes) Destroy(value *[]byte) {
 	}
 }
 
+type FfiConverterOptionalCancelRegistration struct{}
+
+var FfiConverterOptionalCancelRegistrationINSTANCE = FfiConverterOptionalCancelRegistration{}
+
+func (c FfiConverterOptionalCancelRegistration) Lift(rb RustBufferI) **CancelRegistration {
+	return LiftFromRustBuffer[**CancelRegistration](c, rb)
+}
+
+func (_ FfiConverterOptionalCancelRegistration) Read(reader io.Reader) **CancelRegistration {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterCancelRegistrationINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalCancelRegistration) Lower(value **CancelRegistration) C.RustBuffer {
+	return LowerIntoRustBuffer[**CancelRegistration](c, value)
+}
+
+func (c FfiConverterOptionalCancelRegistration) LowerExternal(value **CancelRegistration) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[**CancelRegistration](c, value))
+}
+
+func (_ FfiConverterOptionalCancelRegistration) Write(writer io.Writer, value **CancelRegistration) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterCancelRegistrationINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalCancelRegistration struct{}
+
+func (_ FfiDestroyerOptionalCancelRegistration) Destroy(value **CancelRegistration) {
+	if value != nil {
+		FfiDestroyerCancelRegistration{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalTerminalClaim struct{}
 
 var FfiConverterOptionalTerminalClaimINSTANCE = FfiConverterOptionalTerminalClaim{}
@@ -3789,6 +4610,21 @@ func connectTcp(config TcpClientConfig, cancel *Cancellation) (*TcpClient, error
 func listenTcp(config TcpHostConfig, callbacks HostCallbacks) (*TcpHost, error) {
 	_uniffiRV, _uniffiErr := rustCallWithError[*TransportError](FfiConverterTransportError{}, func(_uniffiStatus *C.RustCallStatus) C.uint64_t {
 		return C.uniffi_syntra_ffi_fn_func_listen_tcp(FfiConverterTcpHostConfigINSTANCE.Lower(config), FfiConverterCallbackInterfaceHostCallbacksINSTANCE.Lower(callbacks), _uniffiStatus)
+	})
+	if _uniffiErr != nil {
+		var _uniffiDefaultValue *TcpHost
+		return _uniffiDefaultValue, _uniffiErr
+	} else {
+		return FfiConverterTcpHostINSTANCE.Lift(_uniffiRV), nil
+	}
+}
+
+// Bind with accepted-peer control, explicit capacity/timeout bounds, and live
+// per-RPC authorization instead of the static method table. Request caps and
+// terminal ordering remain opt-in.
+func listenTcpWithHostPolicy(config TcpHostConfig, limits TcpHostLimits, callbacks HostCallbacks, policy TcpRequestPolicy, policyCallbacks RequestPolicyCallbacks, hostPolicy HostPolicyCallbacks) (*TcpHost, error) {
+	_uniffiRV, _uniffiErr := rustCallWithError[*TransportError](FfiConverterTransportError{}, func(_uniffiStatus *C.RustCallStatus) C.uint64_t {
+		return C.uniffi_syntra_ffi_fn_func_listen_tcp_with_host_policy(FfiConverterTcpHostConfigINSTANCE.Lower(config), FfiConverterTcpHostLimitsINSTANCE.Lower(limits), FfiConverterCallbackInterfaceHostCallbacksINSTANCE.Lower(callbacks), FfiConverterTcpRequestPolicyINSTANCE.Lower(policy), FfiConverterCallbackInterfaceRequestPolicyCallbacksINSTANCE.Lower(policyCallbacks), FfiConverterCallbackInterfaceHostPolicyCallbacksINSTANCE.Lower(hostPolicy), _uniffiStatus)
 	})
 	if _uniffiErr != nil {
 		var _uniffiDefaultValue *TcpHost

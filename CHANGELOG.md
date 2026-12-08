@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0-rc.6](https://github.com/tinkle-org/syntra-go/compare/v1.0.0-rc.5...v1.0.0-rc.6) (2026-12-08)
+
+
+### Features
+
+* **sdk:** pin syntra-ffi-v1.0.0-rc.12 and expose host policy ([#43](https://github.com/tinkle-org/syntra-go/issues/43)) ([6d954b8](https://github.com/tinkle-org/syntra-go/commit/6d954b861bd9c2c5ea09fa8c288fde4698825546))
+
 ## [1.0.0-rc.5](https://github.com/tinkle-org/syntra-go/compare/v1.0.0-rc.4...v1.0.0-rc.5) (2026-12-06)
 
 

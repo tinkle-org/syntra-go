@@ -60,7 +60,7 @@ the package. macOS arm64 is for local SDK development only; see
 - `TcpHost.Notify` enqueues to a listener-local peer ID. `TcpHost.TryNotify`
   enqueues synchronously without blocking or entering the async executor,
   returning `ErrTransportErrorResourceExhausted` when full or momentarily
-  contended and `ErrTransportErrorClosed` once closing or fenced.
+  contended and `ErrTransportErrorClosed` once closing, fenced, or gone.
   `TcpClient.NextNotification` reports payloads and cumulative loss for that
   connection. Use one notification reader per client; enqueue success is not
   proof of delivery.
@@ -145,8 +145,9 @@ and Returning terminal methods remain opt-in through `TcpRequestPolicy`.
 - Inside callbacks that receive a `*WorkContext`, `WorkContext.ObserveCancel`
   registers a guarded `CancelObserver` invoked at most once on cancellation,
   commit-gate revocation, or expiry (returning `nil` if already cancelled or if
-  the observer is `nil`). Cancel and destroy the returned `*CancelRegistration`
-  once work finishes.
+  the observer is `nil`). When non-nil, dereference the returned
+  `**CancelRegistration` once (`*reg`), then call `Cancel()` and `Destroy()` on
+  the `*CancelRegistration` once work finishes.
 
 See [SECURITY.md](SECURITY.md#request-policy-callbacks) for callback obligations
 and the [Rust FFI rc.12 adapter contract](https://github.com/tinkle-org/syntra-rs/blob/syntra-ffi-v1.0.0-rc.12/README.md#optional-uniffi-tcp-adapter)

@@ -256,7 +256,15 @@ func TestTCPHostPolicyLifecycleLimitsNotifyAndCancel(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("WorkContext.ObserveCancel did not fire on client cancel")
 	}
-	<-callDone
+	select {
+	case err := <-callDone:
+		var cancelErr *syntra.TransportErrorRemoteRpc
+		if !errors.Is(err, syntra.ErrTransportErrorCancelled) && (!errors.As(err, &cancelErr) || cancelErr.Code != 1) {
+			t.Fatalf("cancelled Wait call: want Cancelled or remote CANCELLED, got %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for cancelled Wait call")
+	}
 
 	if err := host.Close(timeoutMs); err != nil {
 		t.Fatalf("host.Close: %v", err)

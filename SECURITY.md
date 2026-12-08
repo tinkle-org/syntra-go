@@ -96,8 +96,9 @@ Use the public `ListenTcpWithHostPolicy` constructor and guarded
   must not call blocking transport lifecycle methods (`WaitClosed`,
   `Disconnect`, `Close`).
 - `CancelObserver.OnCancel` must return promptly without blocking or calling
-  blocking transport methods. Always call `Cancel()` and `Destroy()` on the
-  returned `*CancelRegistration` once callback work completes.
+  blocking transport methods. When non-nil, dereference the returned
+  `**CancelRegistration` once (`*reg`) and call `Cancel()` and `Destroy()` on
+  the `*CancelRegistration` once callback work completes.
 
 ## Private vulnerability reports
 

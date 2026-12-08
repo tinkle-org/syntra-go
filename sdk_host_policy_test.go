@@ -502,7 +502,9 @@ func TestSDKHostPolicyTryNotifyTerminalErrorAndObserveCancel(t *testing.T) {
 	sdkReceive(t, cb.entered)
 	rpcCancel.Cancel()
 	sdkReceive(t, cb.cancelObserved)
-	sdkReceive(t, callDone)
+	if err := sdkReceive(t, callDone); !errors.Is(err, syntra.ErrTransportErrorCancelled) {
+		sdkRemoteCode(t, err, 1) // CANCELLED
+	}
 
 	// 5. OnPeerClosed runs once for the accepted peer before host.Close returns.
 	if err := host.Close(sdkTimeoutMs); err != nil {

@@ -1,0 +1,20 @@
+README.md
+  h_f99191657c0a7f 63,148-150
+SECURITY.md
+  h_f99191657c0a7f 99-101
+scripts/sdk-consumer/host_policy_test.go
+  h_f99191657c0a7f 259-267
+sdk_host_policy_test.go
+  h_f99191657c0a7f 505-507
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bf75cf4873c905c50b9c28ee7decb2975c0ff9ba",
+  "prompts": {},
+  "humans": {
+    "h_f99191657c0a7f": {
+      "author": "oscarlaw <oscarlaw2010@gmail.com>"
+    }
+  }
+}

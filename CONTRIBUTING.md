@@ -13,7 +13,7 @@ or copy Rust sources into this repo.
    the tag to its commit and hash the exact `Cargo.lock` blob from that commit:
 
    ```bash
-   tag=syntra-ffi-v1.0.0-rc.11  # Replace with the release you reviewed.
+   tag=syntra-ffi-v1.0.0-rc.12  # Replace with the release you reviewed.
    source_commit=$(git rev-parse --verify "refs/tags/$tag^{commit}") &&
      lock_checksum=$(set -o pipefail
        git cat-file blob "$source_commit:Cargo.lock" | shasum -a 256) &&
@@ -61,9 +61,12 @@ build and test with `CGO_ENABLED=1` and no custom build tag.
 - Use loopback fixtures for readiness, denied admission, cancellation, and
   teardown. Test that unmatched `MethodRules` deny without calling `Handle` and
   that shutdown joins callbacks before reporting completion. For request-policy
-  changes, see the [consumer fixture](scripts/sdk-consumer/request_policy_test.go)
-  for zero-cap expiry, exact terminal receipt bytes, and retirement of the
-  initiating peer. It uses an in-memory authority, not production storage.
+  and host-policy changes, see the consumer fixtures
+  ([request_policy_test.go](scripts/sdk-consumer/request_policy_test.go) and
+  [host_policy_test.go](scripts/sdk-consumer/host_policy_test.go)) for zero-cap
+  expiry, exact terminal receipt bytes, retirement of the initiating peer, live
+  host policy limits, `TryNotify`, `TerminalDecisionError`, `ObserveCancel`,
+  and `OnPeerClosed`. They use in-memory fixtures, not production storage.
   Report which Go and Rust tests ran, the revision, platform, toolchains, and
   any failures or skips.
 - The native [SDK workflow](.github/workflows/sdk.yml) defines the Linux build and

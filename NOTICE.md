@@ -25,7 +25,7 @@ available without charge under [MPL-2.0](LICENSE-MPL-2.0):
   `uniffi_internal_macros` build inputs. The separately built Go generator
   is not included in the static archives.
 
-The [pinned `syntra-rs` source tree](https://github.com/tinkle-org/syntra-rs/tree/14342d50e98ee7f9318b1b6733fcdfcafa36108d)
+The [pinned `syntra-rs` source tree](https://github.com/tinkle-org/syntra-rs/tree/b6bde671818785e36518f3998791fe61853ce888)
 contains the FFI definitions, `Cargo.lock` with the registry checksums, and the
 build recipe in `scripts/uniffi-go/check.py`. The archives use `syntra-ffi`
 with `--no-default-features --features uniffi`. The repository's Apache-2.0

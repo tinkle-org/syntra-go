@@ -48,7 +48,12 @@ def normalize(raw):
         ("ListenTcpWithRequestPolicy", "listenTcpWithRequestPolicy",
          "(config TcpHostConfig, callbacks HostCallbacks, policy TcpRequestPolicy, "
          "policyCallbacks RequestPolicyCallbacks) (*TcpHost, error)"),
+        ("ListenTcpWithHostPolicy", "listenTcpWithHostPolicy",
+         "(config TcpHostConfig, limits TcpHostLimits, callbacks HostCallbacks, policy TcpRequestPolicy, "
+         "policyCallbacks RequestPolicyCallbacks, hostPolicy HostPolicyCallbacks) (*TcpHost, error)"),
         ("ConnectTcp", "connectTcp", "(config TcpClientConfig, cancel *Cancellation) (*TcpClient, error)"),
+        ("(_self *WorkContext) ObserveCancel", "(_self *WorkContext) observeCancel",
+         "(observer CancelObserver) **CancelRegistration"),
     ):
         declaration = f"\nfunc {public}{signature} {{\n"
         if code.count(declaration) != 1:

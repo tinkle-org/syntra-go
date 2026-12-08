@@ -17,10 +17,12 @@ or resource controls.
   the verified channel. Reject missing or invalid credentials. Bootstrap proof,
   connection IDs, and peer IDs do not authenticate an application principal.
 - Grant only the exact principal, channel mode, and method combinations needed
-  in `TcpHostConfig.MethodRules`. An empty table or no match denies. The runtime
-  checks the immutable table locally while holding its lifecycle read lock; it
-  does not call Go or a remote authority for this decision, even when request
-  policy hooks are enabled.
+  in `TcpHostConfig.MethodRules` when using `ListenTcp` or
+  `ListenTcpWithRequestPolicy`. An empty table or no match denies. Those
+  listeners check the immutable table locally while holding the runtime
+  lifecycle read lock; they do not call Go or a remote authority for this
+  decision. For live per-RPC authorization, opt in to
+  `ListenTcpWithHostPolicy` (see below).
 - Keep Returning binding validity checks current, including while idle. Use
   `BindingActive` unless terminal methods are configured (see below). Binding
   validity is not live per-request authorization. If needed, check application
@@ -68,6 +70,35 @@ All four request policy callbacks receive a `WorkContext`; check
   write does not prove peer receipt, and a missing receipt does not prove the
   mutation failed. Reconcile durable state before retrying; there is no
   automatic replay.
+- `TerminalDecisionError` text is sent to the peer as an RPC error message and
+  must not contain private diagnostics or secrets.
+
+## Host policy and cancellation callbacks
+
+Use the public `ListenTcpWithHostPolicy` constructor and guarded
+`WorkContext.ObserveCancel` method.
+
+- `AcceptPeer` and `LookupPeerKey` receive unverified pre-proof data
+  (`TcpPeer.RemoteAddress()`, `TcpPeer.PeerId()`, and `KeyLookup`). Neither the
+  socket endpoint nor the lookup fields authenticate an application principal;
+  do not bind identity or run application effects there.
+- Under `ListenTcpWithHostPolicy`, `Admit` receives the explicit encrypted
+  hello credential even when empty. Hosts that require a credential must reject
+  empty bytes in `Admit`. Only Bootstrap accepts an explicit `"anonymous"`
+  principal, which does not prove enrollment or authorize any RPC.
+- `Authorize` runs live before request-cap classification or dispatch within
+  `TcpHostLimits.AuthorizeTimeoutMs` (default 250 ms) and fails closed on
+  timeout, callback failure, invalid `Admission` values, or exhausted callback
+  capacity. `AdmissionWithdraw` cancels the peer even if the waiter already
+  timed out.
+- `OnPeerClosed` runs once for each peer where `AcceptPeer` returned `true`,
+  after transport, runtime, and callback teardown. It must return promptly and
+  must not call blocking transport lifecycle methods (`WaitClosed`,
+  `Disconnect`, `Close`).
+- `CancelObserver.OnCancel` must return promptly without blocking or calling
+  blocking transport methods. When non-nil, dereference the returned
+  `**CancelRegistration` once (`*reg`) and call `Cancel()` and `Destroy()` on
+  the `*CancelRegistration` once callback work completes.
 
 ## Private vulnerability reports
 

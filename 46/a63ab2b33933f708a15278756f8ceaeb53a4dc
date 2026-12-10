@@ -1,0 +1,19 @@
+request_budget_terminal_test.go
+  s_7b20c2af6a7dfe::t_f1c1fdeb73b1dd 202,216,222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "46a63ab2b33933f708a15278756f8ceaeb53a4dc",
+  "prompts": {},
+  "sessions": {
+    "s_7b20c2af6a7dfe": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9dec40f8ffewsgyALZe3je1GA",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "oscarlaw <oscarlaw2010@gmail.com>"
+    }
+  }
+}

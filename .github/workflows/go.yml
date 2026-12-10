@@ -77,7 +77,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26.10'
-      - name: Build and require both default-clock TCP handshake modes
+      - name: Build and require the native clock and both TCP handshake modes
         shell: pwsh
         run: |
           if ("$(go env GOHOSTOS)/$(go env GOHOSTARCH)" -ne "windows/amd64" -or
@@ -86,12 +86,15 @@ jobs:
           }
           go build -mod=readonly ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $events = go test -mod=readonly -count=1 -json -run '^TestTCPDefaultClockHandshake$' ./transport/tcp
+          $events = go test -mod=readonly -count=1 -json -run '^Test(NativeClockAvailable|TCPDefaultClockHandshake)$' ./securechannel ./transport/tcp
           $status = $LASTEXITCODE
           $events | Write-Host
           if ($status -ne 0) { exit $status }
           $passes = $events | ForEach-Object { $_ | ConvertFrom-Json } |
             Where-Object { $_.Action -eq 'pass' } | ForEach-Object { $_.Test }
+          if ('TestNativeClockAvailable' -notin $passes) {
+            throw 'The native elapsed clock test did not pass'
+          }
           foreach ($mode in 'bootstrap', 'returning') {
             if ("TestTCPDefaultClockHandshake/$mode" -notin $passes) {
               throw "Default-clock TCP handshake did not pass ($mode)"

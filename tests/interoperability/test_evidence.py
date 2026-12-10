@@ -7,9 +7,32 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MATRIX = runpy.run_path(str(HERE / "check-matrix.py"))
 LINKS = runpy.run_path(str(HERE / "check-reference-links.py"))
+RUNNER = runpy.run_path(str(HERE / "run.py"))
 
 
 class EvidenceTest(unittest.TestCase):
+    def test_reference_export_ignores_crlf_configuration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            repo = root / "repo"
+            repo.mkdir()
+            git = ("git", "-C", repo)
+            run = RUNNER["run"]
+            run(*git, "init", "--quiet")
+            lock = b'version = 4\n\n[[package]]\nname = "fixture"\n'
+            (repo / "Cargo.lock").write_bytes(lock)
+            (repo / ".gitattributes").write_bytes(b"Cargo.lock text\n")
+            run(*git, "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+                "add", "Cargo.lock", ".gitattributes")
+            run(*git, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+                "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "fixture")
+            commit = RUNNER["capture"](*git, "rev-parse", "HEAD")
+            run(*git, "config", "core.autocrlf", "true")
+            run(*git, "config", "core.eol", "crlf")
+            reference = root / "reference"
+            RUNNER["export_reference"](git, commit, root / "reference.zip", reference)
+            self.assertEqual((reference / "Cargo.lock").read_bytes(), lock)
+
     def test_matrix_requires_each_leaf_to_pass_once(self):
         cases = list(MATRIX["expected_cases"]())
         self.assertEqual(len(set(cases)), 44)

@@ -68,6 +68,16 @@ def require_go_tests(report, suite, package, tags, env, run_pattern=None):
     return True
 
 
+def export_reference(git, commit, archive, reference):
+    # git archive can apply working-tree line endings, even for an exact SHA.
+    # Keep the exported lockfile's byte-for-byte digest independent of the runner.
+    run(*git, "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+        "archive", "--format=zip", f"--output={archive}", commit)
+    with zipfile.ZipFile(archive) as source:
+        require(source.comment == commit.encode("ascii"), "Git archive does not identify the Rust pin")
+        source.extractall(reference)
+
+
 def interop(args, pin, work, report):
     commit = pin["source_commit"]
     git = ("git", "-C", Path(args.rust_repo).resolve())
@@ -83,10 +93,7 @@ def interop(args, pin, work, report):
 
     archive = work / "reference.zip"
     reference = work / "reference"
-    run(*git, "archive", "--format=zip", f"--output={archive}", commit)
-    with zipfile.ZipFile(archive) as source:
-        require(source.comment == commit.encode("ascii"), "Git archive does not identify the Rust pin")
-        source.extractall(reference)
+    export_reference(git, commit, archive, reference)
     lock = reference / "Cargo.lock"
     require(digest(lock) == pin["cargo_lock_sha256"], "Cargo.lock digest does not match the Rust pin")
     run(sys.executable, "-B", FIXTURE / "test_evidence.py")

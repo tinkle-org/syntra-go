@@ -13,8 +13,9 @@ without Bash.
 The optional checkout argument overrides `SYNTRA_RS_DIR`; both default to
 `../syntra-rs`. The checkout must contain the commit from `syntra-rust.json`.
 The runner does not fetch Git objects or require the checkout to be on that
-commit. It exports the pinned tree to a temporary directory, verifies its
-`Cargo.lock` digest, retained schema declarations, and Rust source permalinks
+commit. It exports the pinned tree to a temporary directory with LF line
+endings regardless of the local Git defaults, verifies its `Cargo.lock` digest,
+retained schema declarations, and Rust source permalinks
 in the SDK and parity notes, and builds with
 `--locked` using the installed toolchain named in `rust-toolchain.toml`. The fixture is
 an additional `syntra-net` example **in the export only**. It selects

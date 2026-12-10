@@ -11,7 +11,9 @@ import (
 )
 
 var interruptTimeAddr = sync.OnceValue(func() uintptr {
-	p := windows.NewLazySystemDLL("kernel32.dll").NewProc("QueryInterruptTimePrecise")
+	// As in the Go runtime, resolve the API-set contract: kernel32.dll does
+	// not export this procedure on every supported Windows target.
+	p := windows.NewLazySystemDLL("api-ms-win-core-realtime-l1-1-1.dll").NewProc("QueryInterruptTimePrecise")
 	if p.Find() != nil {
 		return 0
 	}

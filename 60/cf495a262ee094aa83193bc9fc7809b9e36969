@@ -1,0 +1,28 @@
+securechannel/clock_windows.go
+  s_c8d8796f03da2e::t_e32555d0e5a3b2 14-16
+tests/interoperability/README.md
+  s_c8d8796f03da2e::t_6de26243bea23f 16-18
+.github/workflows/go.yml
+  s_c8d8796f03da2e::t_3f0306b6516a5f 80,89,95-97
+tests/interoperability/test_evidence.py
+  s_c8d8796f03da2e::t_6de26243bea23f 25-26
+  s_c8d8796f03da2e::t_e32555d0e5a3b2 10,14-24,27-35
+tests/interoperability/run.py
+  s_c8d8796f03da2e::t_e32555d0e5a3b2 71-80,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "60cf495a262ee094aa83193bc9fc7809b9e36969",
+  "prompts": {},
+  "sessions": {
+    "s_c8d8796f03da2e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da10550c0ffeA5GLl440Y9NVyZ",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "oscarlaw <oscarlaw2010@gmail.com>"
+    }
+  }
+}

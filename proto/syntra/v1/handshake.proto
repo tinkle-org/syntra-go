@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package syntra.v1;
+
+option go_package = "github.com/tinkle-org/syntra-go/gen/syntra/v1;syntrav1";
+
+// ClientHello presents opaque credentials; no human-account model is assumed.
+// Public deployments require a verified secure transport before presentation.
+message ClientHello {
+  // min_version is the nonzero minimum supported version.
+  uint32 min_version = 1;
+  // max_version is the nonzero maximum, at least min_version.
+  uint32 max_version = 2;
+  // credential is sensitive opaque bytes, not URL metadata. Generated debug,
+  // string, JSON, or reflection output can expose it: do not log such output.
+  // Empty is an attempt subject to host policy.
+  bytes credential = 3;
+}
+
+// ServerReady confirms acceptance and establishes the connection's principal
+// binding. The selected version is Frame.version. There is no separate
+// ServerHello or resumable-session handle. Capability and limit negotiation
+// use explicitly bound profile payloads rather than fields in this message.
+message ServerReady {
+  // connection_id is an opaque UTF-8 diagnostic identifier, never an
+  // authenticator or resume token.
+  string connection_id = 1;
+}

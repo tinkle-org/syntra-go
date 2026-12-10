@@ -6,7 +6,7 @@
   "prerelease": true,
   "skip-github-release": true,
   "always-update": true,
-  "last-release-sha": "c2d28188ee2dafcdbc87ee4a4513649a54a8ee2d",
+  "last-release-sha": "ec2429217b09f8729ffb98c401f0180fbd123348",
   "packages": {
     ".": {
       "package-name": "syntra-go",

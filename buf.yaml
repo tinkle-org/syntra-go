@@ -1,0 +1,13 @@
+# All schema imports resolve inside this module.
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE
+  except:
+    # Language binding paths are module-local; check-go-package.py enforces them.
+    - FILE_SAME_GO_PACKAGE

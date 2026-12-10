@@ -1,0 +1,203 @@
+name: Source release
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-source-release
+  cancel-in-progress: false
+
+jobs:
+  release-plan:
+    if: github.repository == 'tinkle-org/syntra-go' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      pr: ${{ steps.plan.outputs.pr }}
+      propose: ${{ steps.plan.outputs.propose }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check the release version and reviewed source
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          manifest=.release-please-manifest.json
+          rc_number() {
+            jq -ers 'select(length == 1) | .[0] | select(keys == ["."]) | .["."] |
+              capture("^1\\.0\\.0-rc\\.(?<number>[1-9][0-9]{0,8})\\z").number'
+          }
+          pending_release_pr() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$1/pulls" |
+              jq -rs --arg sha "$1" --arg repo "$GITHUB_REPOSITORY" '
+                [.[][] | select(.merged_at and .merge_commit_sha == $sha and
+                  .base.ref == "main" and .base.repo.full_name == $repo and
+                  .head.ref == "release-please--branches--main--components--syntra-go" and
+                  .head.repo.full_name == $repo and .user.login == "github-actions[bot]" and
+                  any(.labels[]; .name == "autorelease: pending"))] |
+                if length > 1 then error("multiple pending release PRs") else .[].number end'
+          }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          number=$(rc_number < "$manifest")
+          case "$number" in 10|11) echo 'Retired Go version; never reuse it.' >&2; exit 1 ;; esac
+          version="v1.0.0-rc.$number"
+          tag=$(git ls-remote --refs origin "refs/tags/$version")
+          if [[ -n "$tag" ]]; then
+            gh release view "$version" --json tagName,isDraft,isPrerelease |
+              jq -e --arg version "$version" '.tagName == $version and .isPrerelease and (.isDraft | not)' >/dev/null
+            if [[ "$number" == 9 ]] && ! jq -e '.["release-as"] == "1.0.0-rc.12"' release-please-config.json >/dev/null; then
+              echo 'Set release-as to 1.0.0-rc.12 before proposing again.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # Release Please derives its next proposal from the current main tip.
+            if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$GITHUB_SHA" ]]; then
+              source=${tag%%$'\t'*}
+              if [[ "$number" == 6 ]]; then
+                # rc.6 points to an archive commit outside main.
+                source=$(jq -er '.["last-release-sha"]' release-please-config.json)
+              fi
+              [[ "$source" =~ ^[a-f0-9]{40}$ ]]
+              pr=$(pending_release_pr "$source")
+              printf 'propose=true\npr=%s\n' "$pr" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+          # Only a verified release PR's exact squash commit is publishable.
+          if [[ "$(git show -s --format=%P HEAD)" != "$(git rev-parse HEAD^)" ]]; then
+            echo 'Squash merge the Release Please PR.' >&2
+            exit 1
+          fi
+          changes=$(git diff --no-renames --name-only HEAD^ HEAD | LC_ALL=C sort)
+          if [[ "$changes" != "$manifest"$'\n'CHANGELOG.md ]]; then
+            echo "Pending $version: rerun the required CI for the merged release PR."
+            exit 1
+          fi
+          previous=$(git show "HEAD^:$manifest" | rc_number)
+          next=$((previous + 1))
+          if [[ "$previous" == 9 ]]; then next=12; fi
+          test "$previous" != 10 && test "$previous" != 11 && test "$number" = "$next"
+          pr=$(pending_release_pr "$GITHUB_SHA")
+          [[ "$pr" =~ ^[0-9]+$ ]]
+          printf 'version=%s\npr=%s\n' "$version" "$pr" >> "$GITHUB_OUTPUT"
+          # shellcheck disable=SC2016
+          printf 'Publish `%s` from tested `main` commit `%s` (release PR #%s).\n' \
+            "$version" "$GITHUB_SHA" "$pr" >> "$GITHUB_STEP_SUMMARY"
+
+  propose:
+    needs: release-plan
+    if: needs.release-plan.outputs.propose == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Reconcile a tagged release PR if needed
+        if: needs.release-plan.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR: ${{ needs.release-plan.outputs.pr }}
+        run: |
+          issue="repos/$GITHUB_REPOSITORY/issues/$RELEASE_PR/labels"
+          gh api --method POST "$issue" -f 'labels[]=autorelease: tagged' >/dev/null
+          gh api --method DELETE "$issue/autorelease%3A%20pending"
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ github.token }}
+          target-branch: main
+          skip-github-release: true
+
+  publish:
+    needs: release-plan
+    if: needs.release-plan.outputs.version != ''
+    environment: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the exact checked source commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release-plan.outputs.version }}
+          RELEASE_PR: ${{ needs.release-plan.outputs.pr }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          ref="refs/tags/$VERSION"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push \
+            --force-with-lease="$ref:" origin "$GITHUB_SHA:$ref"
+          test "$(git ls-remote --refs origin "$ref")" = "$GITHUB_SHA"$'\t'"$ref"
+          gh release create "$VERSION" --verify-tag --prerelease --latest=false \
+            --title "$VERSION" --notes "Source commit: $GITHUB_SHA. See [CHANGELOG.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/CHANGELOG.md)."
+          issue="repos/$GITHUB_REPOSITORY/issues/$RELEASE_PR/labels"
+          gh api --method POST "$issue" -f 'labels[]=autorelease: tagged' >/dev/null
+          gh api --method DELETE "$issue/autorelease%3A%20pending"
+
+  verify-public:
+    needs: [release-plan, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+      GOPRIVATE: ''
+      GONOPROXY: ''
+      GONOSUMDB: ''
+      VERSION: ${{ needs.release-plan.outputs.version }}
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Compile a clean external consumer from the public proxy
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GOMODCACHE="$RUNNER_TEMP/modcache"
+          cd "$(mktemp -d)"
+          go mod init example.com/syntra-consumer
+          cat > main.go <<'GO'
+          package main
+          import (
+              _ "github.com/tinkle-org/syntra-go"
+              _ "github.com/tinkle-org/syntra-go/transport/tcp"
+          )
+          func main() {}
+          GO
+          module=github.com/tinkle-org/syntra-go
+          for attempt in {1..6}; do
+            if info=$(go mod download -json "$module@$VERSION"); then
+              jq -e --arg module "$module" --arg version "$VERSION" --arg sha "$GITHUB_SHA" '
+                .Path == $module and .Version == $version and
+                (.Sum|startswith("h1:")) and (.GoModSum|startswith("h1:")) and
+                (.Origin.Hash // $sha) == $sha' <<< "$info" >/dev/null
+              go get "$module@$VERSION"
+              go build -mod=readonly .
+              exit 0
+            fi
+            if [[ "$attempt" == 6 ]]; then exit 1; fi
+            sleep 20
+          done

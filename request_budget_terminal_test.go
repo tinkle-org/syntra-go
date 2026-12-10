@@ -199,10 +199,8 @@ func TestRequestBudgetTerminalLateExternalWorkKeepsCharges(t *testing.T) {
 // TestRequestBudgetTerminalEarlierCallerDeadline retains a handler child's
 // stricter allowance through reservation, mutation, proof and terminal send.
 func TestRequestBudgetTerminalEarlierCallerDeadline(t *testing.T) {
+	const callerBudget = time.Second
 	h, hc, authority, driver := terminalReviewConnection(t, AllowAllAuthorize)
-	policy := h.cfg.terminalMethods[terminalReviewMethod]
-	policy.ObservationTimeout = 5 * time.Millisecond
-	h.cfg.terminalMethods[terminalReviewMethod] = policy
 	h.cfg.requestBudget = func(string, string, []byte) (time.Duration, bool) { return 3 * time.Second, true }
 	var callerDeadline time.Time
 	authority.commit = func(ctx context.Context, tr TerminalTransition) error {
@@ -215,13 +213,13 @@ func TestRequestBudgetTerminalEarlierCallerDeadline(t *testing.T) {
 		return nil
 	}
 	driver.afterBegin = func(ctx context.Context, p *TerminalPermit) {
-		if p.wallUntil.After(callerDeadline) || p.until > 200*time.Millisecond {
+		if p.wallUntil.Add(p.tail).After(callerDeadline) || p.until+p.tail > callerBudget {
 			t.Error("reservation extended earlier caller deadline")
 		}
 	}
 	result := make(chan error, 1)
 	h.cfg.handler = func(ctx context.Context, _ *RpcRequest) (*RpcResult, error) {
-		child, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+		child, cancel := context.WithTimeout(ctx, callerBudget)
 		defer cancel()
 		callerDeadline, _ = child.Deadline()
 		err := CompleteTerminalReceipt(child, "operation", 1)

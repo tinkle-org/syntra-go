@@ -1,0 +1,46 @@
+runtime_alignment_test.go
+  s_15bd56964f8739::t_ea7c09c684456a 222-253
+tests/interoperability/receipt_loss_test.go
+  s_12860e63ad4106::t_d41bc2d6026cb1 138
+tests/interoperability/tcp_test.go
+  s_12860e63ad4106::t_d41bc2d6026cb1 305,317-324,327-332
+tests/interoperability/child_line_test.go
+  s_12860e63ad4106::t_05566063b4e8a7 1-55,59-64
+  s_12860e63ad4106::t_bdd3412213e3f4 56-58
+tests/interoperability/run.py
+  s_12860e63ad4106::t_05566063b4e8a7 145
+conformance_runner_test.go
+  s_7b20c2af6a7dfe::t_cb377f971b6f4e 796
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "da5a2a59ff96a83cbf510f2fe00c341fe047d14f",
+  "prompts": {},
+  "sessions": {
+    "s_12860e63ad4106": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9debfdbfffeMeWVRhBB7NFeQq",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "oscarlaw <oscarlaw2010@gmail.com>"
+    },
+    "s_15bd56964f8739": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9debfdbdffehwYDNeCSakjk9x",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "oscarlaw <oscarlaw2010@gmail.com>"
+    },
+    "s_7b20c2af6a7dfe": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9dec40f8ffewsgyALZe3je1GA",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "oscarlaw <oscarlaw2010@gmail.com>"
+    }
+  }
+}

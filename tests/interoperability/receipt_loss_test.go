@@ -135,7 +135,7 @@ func rustLossProbe(t *testing.T, ctx context.Context, relay *receiptRelay, peer 
 	}()
 	arm, stop := context.WithTimeout(ctx, callBudget)
 	defer stop()
-	line, err := childLine(arm, read)
+	line, err := childLine(arm, read, cmd.Process.Kill)
 	if err != nil || line != "ARM\n" {
 		t.Fatalf("Rust loss probe did not reach the relay barrier: %v", err)
 	}

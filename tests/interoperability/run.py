@@ -142,7 +142,7 @@ def interop(args, pin, work, report):
         )
         tags += ",syntra_windows_receipts"
         suite = "tcp-terminal"
-        pattern = "^TestTerminalTCPMatrix$"
+        pattern = "^Test(ChildLine|TerminalTCPMatrix)$"
 
     if args.ci:
         run("rustup", "toolchain", "install", toolchain, "--profile", "minimal")

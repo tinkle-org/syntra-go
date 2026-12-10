@@ -793,6 +793,7 @@ func TestRunnerWireInteropGolden(t *testing.T) {
 		selected := false
 		var hexes []string
 		for _, line := range strings.Split(string(text), "\n") {
+			line = strings.TrimSuffix(line, "\r")
 			if strings.HasPrefix(line, "  - id: ") {
 				selected = line == "  - id: "+id
 			}

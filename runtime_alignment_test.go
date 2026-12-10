@@ -219,21 +219,38 @@ func TestAlignmentQueuedExpiryBudgetDecrementAndCleanup(t *testing.T) {
 
 func TestAlignmentHandoffNeverResetsSubMillisecondBudget(t *testing.T) {
 	f := NewRequestFrame(1, 9, &RpcRequest{Method: "/example.Echo/Echo", Payload: []byte("opaque"), TimeoutMs: 1000})
-	for _, deadline := range []time.Time{time.Now().Add(-time.Second), time.Now().Add(500 * time.Microsecond)} {
-		_, err := prepareCallFrame(f, clientCallDeadline{at: deadline})
-		alignmentCode(t, err, ErrorCodeDeadlineExceeded)
-	}
-	deadline := time.Now().Add(time.Second)
-	raw, err := prepareCallFrame(f, clientCallDeadline{at: deadline})
-	if err != nil {
-		t.Fatal(err)
-	}
-	prepared, err := UnmarshalFrame(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if prepared.GetRequestId() != 9 || string(prepared.GetRequest().GetPayload()) != "opaque" || prepared.GetRequest().GetTimeoutMs() == 0 || prepared.GetRequest().GetTimeoutMs() >= 1000 {
-		t.Fatalf("invalid handoff: %v", prepared)
+	clock := &terminalReviewClock{}
+	// Keep the scheduler deadline nonbinding so the elapsed clock alone sets the wire budget.
+	deadline := clientCallDeadline{at: time.Now().Add(time.Hour), clock: clock, until: time.Second}
+	for _, tc := range []struct {
+		elapsed time.Duration
+		wantMS  uint32
+	}{
+		{0, 1000},
+		{40500 * time.Microsecond, 959},
+		{time.Second - time.Millisecond, 1},
+		{time.Second - 500*time.Microsecond, 0},
+		{time.Second, 0},
+	} {
+		clock.elapsed.Store(int64(tc.elapsed))
+		raw, err := prepareCallFrame(f, deadline)
+		if tc.wantMS == 0 {
+			alignmentCode(t, err, ErrorCodeDeadlineExceeded)
+			if raw != nil {
+				t.Fatalf("elapsed %v: expired request produced a frame", tc.elapsed)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		prepared, err := UnmarshalFrame(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if prepared.GetRequestId() != 9 || string(prepared.GetRequest().GetPayload()) != "opaque" || prepared.GetRequest().GetTimeoutMs() != tc.wantMS {
+			t.Fatalf("elapsed %v: want timeout_ms %d, got %v", tc.elapsed, tc.wantMS, prepared)
+		}
 	}
 }
 

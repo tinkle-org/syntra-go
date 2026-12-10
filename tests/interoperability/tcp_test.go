@@ -302,7 +302,7 @@ func rustServer(t *testing.T, ctx context.Context, peer string, args ...string) 
 			t.Error("Rust server exit:", err)
 		}
 	})
-	line, err := childLine(ctx, read)
+	line, err := childLine(ctx, read, cmd.Process.Kill)
 	if err != nil {
 		t.Fatal("read Rust server readiness:", err)
 	}
@@ -314,14 +314,22 @@ func rustServer(t *testing.T, ctx context.Context, peer string, args ...string) 
 	return address.String()
 }
 
-func childLine(ctx context.Context, read *os.File) (string, error) {
-	if deadline, ok := ctx.Deadline(); ok {
-		if err := read.SetReadDeadline(deadline); err != nil {
-			return "", err
-		}
-	}
+func childLine(ctx context.Context, read *os.File, killChild func() error) (string, error) {
+	// Windows anonymous pipes need not support read deadlines. The child owns
+	// the only writer, so killing it releases even a blocked partial-line read.
+	killed := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		_ = killChild()
+		close(killed)
+	})
 	// Child control messages are single short lines, not transport data.
 	line, err := bufio.NewReaderSize(read, 128).ReadSlice('\n')
+	if !stop() {
+		<-killed
+	}
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
 	return string(line), err
 }
 

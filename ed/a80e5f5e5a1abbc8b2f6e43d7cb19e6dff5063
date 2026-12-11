@@ -1,0 +1,19 @@
+RELEASING.md
+  s_f64d64752cf7d9::t_d0bb643f0edd85 15-19,28-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eda80e5f5e5a1abbc8b2f6e43d7cb19e6dff5063",
+  "prompts": {},
+  "sessions": {
+    "s_f64d64752cf7d9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9d22f741ffe454oE79n95KBkZ",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "oscarlaw <oscarlaw2010@gmail.com>"
+    }
+  }
+}

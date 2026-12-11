@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0-rc.7](https://github.com/tinkle-org/syntra-go/compare/v1.0.0-rc.6...v1.0.0-rc.7) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** The generated UniFFI and cgo API is removed. Migrate to context-based Go APIs in transport/tcp, transport/websocket, and connection. Existing published versions are unchanged.
+
+### Features
+
+* **sdk:** replace Rust bindings with a pure-Go transport ([#45](https://github.com/tinkle-org/syntra-go/issues/45)) ([5863e15](https://github.com/tinkle-org/syntra-go/commit/5863e153143380bba8667abf3c1665299161d5ac))
+
 ## [1.0.0-rc.6](https://github.com/tinkle-org/syntra-go/compare/v1.0.0-rc.5...v1.0.0-rc.6) (2026-12-08)
 
 

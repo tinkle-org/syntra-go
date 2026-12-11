@@ -1,0 +1,69 @@
+name: Benchmarks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    name: Benchmark execution and advisory performance report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Install pinned benchstat
+        run: go install golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce
+      - name: Smoke all cases; collect curated, interleaved samples
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            test "$(git -C base rev-parse HEAD)" = "$BASE_SHA"
+            args+=(--base base)
+          fi
+          python3 -B candidate/scripts/benchmarks.py candidate "$RUNNER_TEMP/syntra-benchmarks" "${args[@]}"
+      - name: Write job summary
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/syntra-benchmarks/summary.md" ]]; then
+            cat "$RUNNER_TEMP/syntra-benchmarks/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Benchmark collection did not produce a report.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: benchmarks-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/syntra-benchmarks/
+          if-no-files-found: ignore
+          retention-days: 14

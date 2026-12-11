@@ -1,0 +1,7 @@
+// Capability negotiation uses explicitly bound, versioned profile payloads.
+// No capability collection or negotiation field is allocated in the core envelope.
+syntax = "proto3";
+
+package syntra.v1;
+
+option go_package = "github.com/tinkle-org/syntra-go/gen/syntra/v1;syntrav1";

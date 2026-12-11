@@ -1,0 +1,101 @@
+name: Syntra reference interoperability
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tcp:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Go and Rust TCP, WS, and WSS interoperability
+            runner: ubuntu-24.04
+            tool-arch: x64
+            artifact: syntra-reference-interop
+          - name: Windows TCP receipt candidate (amd64)
+            runner: windows-2025
+            tool-arch: x64
+            runner-arch: X64
+            windows-arch: amd64
+            artifact: syntra-windows-receipts-amd64
+          - name: Windows TCP receipt candidate (arm64)
+            runner: windows-11-arm
+            tool-arch: arm64
+            runner-arch: ARM64
+            windows-arch: arm64
+            artifact: syntra-windows-receipts-arm64
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read the tested reference revision
+        id: reference
+        run: python -B tests/interoperability/run.py --github-reference-output
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tinkle-org/syntra-rs
+          ref: ${{ steps.reference.outputs.sha }}
+          path: .tmp/reference
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.10'
+          architecture: ${{ matrix.tool-arch }}
+      - name: Run the bidirectional reference suite
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          SYNTRA_INTEROP_REPORT_DIR: ${{ runner.temp }}/syntra-interop
+        run: |
+          set -euo pipefail
+          mkdir -p -- "$SYNTRA_INTEROP_REPORT_DIR"
+          python -u -B tests/interoperability/run.py --ci .tmp/reference 2>&1 | tee "$SYNTRA_INTEROP_REPORT_DIR/runner.log"
+      - name: Run native stock and candidate tests and the TCP terminal reference suite
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          SYNTRA_INTEROP_REPORT_DIR: ${{ runner.temp }}/syntra-interop
+          WINDOWS_ARCH: ${{ matrix.windows-arch }}
+          HOSTED_ARCH: ${{ runner.arch }}
+          EXPECTED_ARCH: ${{ matrix.runner-arch }}
+        run: |
+          if ($env:HOSTED_ARCH -ne $env:EXPECTED_ARCH) {
+            throw "Expected a $env:EXPECTED_ARCH runner, got $env:HOSTED_ARCH"
+          }
+          New-Item -ItemType Directory -Force $env:SYNTRA_INTEROP_REPORT_DIR | Out-Null
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Visual Studio not found' }
+          $devShell = Join-Path $vs 'Common7\Tools\Launch-VsDevShell.ps1'
+          # HostArch is the C++ build tool, not the Rust or Go executable architecture.
+          & $devShell -Arch $env:WINDOWS_ARCH -HostArch amd64 -SkipAutomaticLocation
+          if (-not $env:WindowsSDKVersion -or -not $env:VCToolsVersion) {
+            throw "Missing Windows SDK or MSVC tools for $env:WINDOWS_ARCH"
+          }
+          Get-Command cl.exe, link.exe | Format-Table Name, Source
+          if ($env:WINDOWS_ARCH -eq 'arm64') {
+            # The pinned Rust fixture's ring build script uses clang on ARM64.
+            Get-Command clang.exe | Format-Table Name, Source
+          }
+          python -u -B tests/interoperability/run.py --ci --windows-arch $env:WINDOWS_ARCH .tmp/reference 2>&1 |
+            Tee-Object -FilePath (Join-Path $env:SYNTRA_INTEROP_REPORT_DIR 'runner.log')
+          exit $LASTEXITCODE
+      - name: Upload interoperability evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/syntra-interop/
+          if-no-files-found: ignore

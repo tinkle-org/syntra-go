@@ -1,0 +1,243 @@
+name: Go
+
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: '0'
+  GOTOOLCHAIN: local
+  GOWORK: 'off'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'latest' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  native:
+    name: Pure Go (${{ matrix.os }}/${{ matrix.arch }}, Go ${{ matrix.go }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.12', '1.26.10']
+        target: [linux-amd64, linux-arm64, darwin-arm64, darwin-amd64]
+        include:
+          - target: linux-amd64
+            os: linux
+            arch: amd64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            os: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - target: darwin-arm64
+            os: darwin
+            arch: arm64
+            runner: macos-15
+          - target: darwin-amd64
+            os: darwin
+            arch: amd64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Build and test on the native runner
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.os }}/${{ matrix.arch }}
+        run: |
+          test "$(go env GOHOSTOS)/$(go env GOHOSTARCH)" = "$PLATFORM"
+          test "$(go env GOOS)/$(go env GOARCH)" = "$PLATFORM"
+          go build -mod=readonly ./...
+          go test -mod=readonly -count=1 ./...
+
+  windows:
+    name: Pure Go transport tests (windows/amd64)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.10'
+      - name: Build and require the native clock and both TCP handshake modes
+        shell: pwsh
+        run: |
+          if ("$(go env GOHOSTOS)/$(go env GOHOSTARCH)" -ne "windows/amd64" -or
+              "$(go env GOOS)/$(go env GOARCH)" -ne "windows/amd64") {
+            throw "Expected native windows/amd64"
+          }
+          go build -mod=readonly ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $events = go test -mod=readonly -count=1 -json -run '^Test(NativeClockAvailable|TCPDefaultClockHandshake)$' ./securechannel ./transport/tcp
+          $status = $LASTEXITCODE
+          $events | Write-Host
+          if ($status -ne 0) { exit $status }
+          $passes = $events | ForEach-Object { $_ | ConvertFrom-Json } |
+            Where-Object { $_.Action -eq 'pass' } | ForEach-Object { $_.Test }
+          if ('TestNativeClockAvailable' -notin $passes) {
+            throw 'The native elapsed clock test did not pass'
+          }
+          foreach ($mode in 'bootstrap', 'returning') {
+            if ("TestTCPDefaultClockHandshake/$mode" -notin $passes) {
+              throw "Default-clock TCP handshake did not pass ($mode)"
+            }
+          }
+          go test -mod=readonly -count=1 ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  race:
+    name: Race detector (linux/amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: '1' # Needed by the race detector, not by the SDK.
+      CC: gcc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.10'
+      - run: |
+          gcc --version
+          go test -mod=readonly -race -count=1 ./...
+
+  checks:
+    name: Formatting, vet and workflow lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.10'
+      - name: Go verification
+        shell: bash
+        run: |
+          unformatted="$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)"
+          if [[ -n "$unformatted" ]]; then
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+          go mod verify
+          go mod tidy -diff
+          go vet -mod=readonly ./...
+      - name: Keep the root and securechannel independent of networking
+        run: |
+          go list -mod=readonly -deps -f '{{.ImportPath}}' . ./securechannel > "$RUNNER_TEMP/sdk-imports"
+          if grep -E '^(net|crypto/tls|github\.com/tinkle-org/syntra-go/(connection|network|transport))(/|$)' "$RUNNER_TEMP/sdk-imports"; then
+            exit 1
+          fi
+      - name: Workflow lint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          actionlint .github/workflows/*.yml
+      - name: Benchmark harness unit tests
+        run: python3 -B -m unittest discover -s scripts -p 'test_benchmarks.py' -v
+
+  consumer:
+    name: Isolated pure-Go consumer (Go 1.23.12)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - run: bash scripts/check-go-consumer.sh
+
+  generated-go:
+    name: Protobuf schema and generated Go
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: schema-candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          path: schema-base
+          persist-credentials: false
+      - uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
+        with:
+          version: '1.59.0'
+          github_token: ${{ github.token }}
+      - name: Format, lint, build and compare regenerated files
+        working-directory: schema-candidate
+        run: |
+          buf format --diff --exit-code
+          buf lint --error-format=github-actions
+          buf build --error-format=github-actions
+          python3 -B scripts/check-go-package.py
+          python3 -B -m unittest discover -s scripts -p 'test_check_*.py' -v
+          python3 -B scripts/check-generated.py
+      - name: Protobuf compatibility against the event base
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: schema-candidate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          test "$(git -C ../schema-base rev-parse HEAD)" = "$BASE_SHA"
+          if [[ -f ../schema-base/buf.yaml ]]; then
+            buf breaking --against ../schema-base --error-format=github-actions
+          elif [[ -f ../schema-base/syntra-rust.json && -f ../schema-base/syntra_uniffi.go && ! -e ../schema-base/proto ]]; then
+            echo 'Rust FFI base has no protobuf schema; this run establishes the Go schema baseline.'
+          else
+            echo 'Missing protobuf schema in the event base.' >&2
+            exit 1
+          fi
+
+  interop:
+    uses: ./.github/workflows/interop.yml
+
+  ci-success:
+    needs: [native, windows, race, checks, consumer, generated-go, interop]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every Go check to pass
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length > 0 and all(. == "success")' <<< "$RESULTS"
+
+  release:
+    needs: ci-success
+    if: github.repository == 'tinkle-org/syntra-go' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: ./.github/workflows/release-please.yml

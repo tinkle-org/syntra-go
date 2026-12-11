@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package syntra.v1;
+
+import "syntra/v1/events.proto";
+import "syntra/v1/handshake.proto";
+import "syntra/v1/rpc.proto";
+
+option go_package = "github.com/tinkle-org/syntra-go/gen/syntra/v1;syntrav1";
+
+// Frame is a versioned Syntra envelope, independent of transport framing.
+message Frame {
+  // version is the proposed maximum in hello and the selected version thereafter.
+  // Zero is not a negotiated version.
+  uint32 version = 1;
+  // request_id is connection-scoped correlation, not an authenticator or an
+  // operation key. Zero is used by hello, ready, and notification; request,
+  // result, and cancel use nonzero IDs.
+  uint64 request_id = 2;
+  // These operation tags and names are reserved and must not be reused.
+  reserved 16, 17;
+  reserved "event", "resume", "ack";
+  // body selects one operation. Generated oneofs do not enforce all protocol
+  // validation: an unset body is representable and duplicate wire alternatives
+  // may be collapsed by the decoder.
+  oneof body {
+    // hello begins host-owned authentication.
+    ClientHello hello = 10;
+    // ready confirms acceptance, not synchronized application state.
+    ServerReady ready = 11;
+    // request invokes an application-defined method.
+    RpcRequest request = 12;
+    // result completes a call; notifications may precede it.
+    RpcResult result = 13;
+    // cancel requests cancellation, never rollback.
+    Cancel cancel = 14;
+    // notification carries opaque host-authorized data.
+    Notification notification = 15;
+  }
+}

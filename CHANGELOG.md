@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0-rc.8](https://github.com/tinkle-org/syntra-go/compare/v1.0.0-rc.7...v1.0.0-rc.8) (2026-12-11)
+
+
+### Bug Fixes
+
+* **release:** remove post-publish Go proxy check ([#47](https://github.com/tinkle-org/syntra-go/issues/47)) ([7b014e7](https://github.com/tinkle-org/syntra-go/commit/7b014e75c993bda530451335c46e4003cc78f82b))
+
 ## [1.0.0-rc.7](https://github.com/tinkle-org/syntra-go/compare/v1.0.0-rc.6...v1.0.0-rc.7) (2026-12-11)
 
 

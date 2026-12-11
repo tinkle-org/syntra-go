@@ -12,11 +12,11 @@ After required main CI passes, Release Please opens a release PR using
 the version and changelog, then squash merge when the PR checks pass.
 The merged commit must pass CI again before publishing.
 
-Configure the `publish` environment for `main` only, with maintainer review.
-Approve publication only for the exact source SHA and version shown in the
-workflow summary. Publication adds the tag at that SHA and then verifies a
-fresh cgo-free consumer build through the public Go proxy. Archive-bearing
-historical releases are unchanged.
+Configure the `publish` environment for `main` only, without required reviewers.
+Required CI tests an isolated cgo-free consumer against the source before
+tagging. The publish job verifies that the remote tag points to the tested SHA,
+creates the GitHub prerelease, and marks the release PR as tagged. It does not
+wait for the public Go proxy to serve the tag.
 
 The next candidate after `v1.0.0-rc.6` is `v1.0.0-rc.7`. The temporary
 `last-release-sha` maps the off-main rc.6 archive tag back to its reviewed Go
@@ -25,7 +25,6 @@ release. Never reuse rc.10 or rc.11, even though they have no remote tags.
 Before proposing after rc.9, explicitly set `release-as` to `1.0.0-rc.12`;
 remove that override once rc.12 is published.
 
-If verification fails after publication, rerun verification after proxy
-propagation; do not move or recreate the tag. If publication fails after
-creating the tested tag, verify that its SHA matches the reviewed run, then
-repair only the missing GitHub Release or release PR labels.
+If publication fails after creating the tag, verify that its SHA matches the
+reviewed run, then repair only the missing GitHub Release or release PR labels.
+Do not move or recreate the tag.
